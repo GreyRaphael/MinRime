@@ -64,7 +64,7 @@ RimeTraits buildTraits() {
     traits.user_data_dir = g_user_dir.c_str();
     traits.distribution_name = "MinRime";
     traits.distribution_code_name = "MinRime";
-    traits.distribution_version = "0.1.0";
+    traits.distribution_version = "0.1.1";
     traits.app_name = g_app_name.c_str();
     traits.min_log_level = 2;  // WARNING and above
     return traits;
