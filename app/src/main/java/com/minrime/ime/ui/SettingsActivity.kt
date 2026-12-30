@@ -31,8 +31,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -46,8 +44,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -62,7 +58,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -417,7 +415,7 @@ private fun SettingsScreen(
                                 fontSize = 12.sp,
                             )
                         }
-                        Switch(
+                        MinRimeSwitch(
                             checked = settings.fuzzyPinyin.enabled,
                             onCheckedChange = { enabled ->
                                 scope.launch {
@@ -427,11 +425,6 @@ private fun SettingsScreen(
                                     )
                                 }
                             },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = MinRimeColors.BgKeyboard,
-                                checkedTrackColor = MinRimeColors.Accent,
-                                uncheckedTrackColor = MinRimeColors.KeySurface,
-                            ),
                         )
                     }
 
@@ -458,10 +451,38 @@ private fun SettingsScreen(
                                             )
                                         }
                                     },
-                                    label = { Text(rule.label, fontSize = 12.sp) },
+                                    leadingIcon = if (selected) {
+                                        {
+                                            Icon(
+                                                painter = painterResource(R.drawable.ic_check),
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                    label = {
+                                        Text(
+                                            text = rule.label,
+                                            fontSize = 12.sp,
+                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                        )
+                                    },
+                                    border = FilterChipDefaults.filterChipBorder(
+                                        enabled = true,
+                                        selected = selected,
+                                        borderColor = MinRimeColors.SwitchOffBorder,
+                                        selectedBorderColor = MinRimeColors.ToggleActiveBorder,
+                                        borderWidth = 1.dp,
+                                        selectedBorderWidth = 1.2.dp,
+                                    ),
                                     colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = MinRimeColors.KeyAccentSurface,
-                                        selectedLabelColor = MinRimeColors.Accent,
+                                        containerColor = MinRimeColors.SwitchOffTrack,
+                                        labelColor = MinRimeColors.IconIdle,
+                                        selectedContainerColor = MinRimeColors.ToggleActiveBg,
+                                        selectedLabelColor = Color.White,
                                     ),
                                 )
                             }
@@ -537,7 +558,7 @@ private fun SettingsScreen(
                                         modifier = Modifier.weight(1f),
                                     )
                                     Icon(
-                                        imageVector = Icons.Rounded.Close,
+                                        painter = painterResource(R.drawable.ic_close),
                                         contentDescription = stringResource(R.string.action_delete),
                                         tint = MinRimeColors.TextSecondary,
                                         modifier = Modifier
@@ -636,7 +657,7 @@ private fun SettingsScreen(
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 Icon(
-                                    imageVector = Icons.Rounded.Close,
+                                    painter = painterResource(R.drawable.ic_close),
                                     contentDescription = stringResource(R.string.action_delete),
                                     tint = MinRimeColors.TextSecondary,
                                     modifier = Modifier

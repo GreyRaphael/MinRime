@@ -14,6 +14,9 @@
     <string name="cd_expand_candidates">展开候选</string>
     <string name="cd_collapse_candidates">收起候选</string>
     <string name="cd_delete">删除</string>
+    <string name="cd_symbol_lock">锁定符号面板</string>
+    <string name="cd_page_up">上一页</string>
+    <string name="cd_page_down">下一页</string>
 
     <!-- 主键盘标签 -->
     <string name="key_123">123</string>
@@ -39,7 +42,6 @@
     <string name="cursor_paste">粘贴</string>
     <string name="cursor_tab">Tab</string>
     <string name="cursor_del">Del</string>
-    <string name="cursor_backspace">⌫</string>
     <string name="cursor_back">返回</string>
 
     <!-- 符号分组 -->

@@ -1,6 +1,7 @@
 package com.minrime.ime.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -106,26 +108,32 @@ fun EmojiPanel(
             ) {
                 itemsIndexed(allCategories) { _, cat ->
                     val active = cat.id == activeCategory.id
+                    val shape = RoundedCornerShape(8.dp)
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (active) MinRimeColors.AccentMuted else MinRimeColors.KeyFuncSurface)
+                            .clip(shape)
+                            .background(if (active) MinRimeColors.ToggleActiveBg else MinRimeColors.KeyFuncSurface)
+                            .then(
+                                if (active) Modifier.border(1.dp, MinRimeColors.ToggleActiveBorder, shape) else Modifier,
+                            )
                             .clickable { selectedCategoryId = cat.id }
                             .padding(horizontal = 9.dp, vertical = 5.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = stringResource(cat.titleRes),
-                            color = if (active) MinRimeColors.Accent else MinRimeColors.TextSecondary,
+                            color = if (active) Color.White else MinRimeColors.TextSecondary,
                             fontSize = 11.5.sp,
-                            fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
+                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                         )
                     }
                 }
             }
 
             RepeatableKeyButton(
-                text = "⌫",
+                iconRes = R.drawable.ic_backspace,
+                contentDescription = stringResource(R.string.cd_delete),
+                contentColor = MinRimeColors.IconIdle,
                 modifier = Modifier
                     .width(46.dp)
                     .height(34.dp),

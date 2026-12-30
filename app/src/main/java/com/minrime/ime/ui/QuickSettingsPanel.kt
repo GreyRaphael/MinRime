@@ -14,8 +14,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -144,14 +142,9 @@ fun QuickSettingsPanel(
                     fontSize = 13.sp,
                     modifier = Modifier.weight(1f),
                 )
-                Switch(
+                MinRimeSwitch(
                     checked = settings.fuzzyPinyin.enabled,
                     onCheckedChange = onToggleFuzzy,
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = MinRimeColors.BgKeyboard,
-                        checkedTrackColor = MinRimeColors.Accent,
-                        uncheckedTrackColor = MinRimeColors.KeySurface,
-                    ),
                 )
             }
         }

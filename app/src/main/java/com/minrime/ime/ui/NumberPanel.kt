@@ -112,7 +112,9 @@ fun NumberPanel(
             verticalArrangement = Arrangement.spacedBy(gap),
         ) {
             RepeatableKeyButton(
-                text = "⌫",
+                iconRes = R.drawable.ic_backspace,
+                contentDescription = stringResource(R.string.cd_delete),
+                contentColor = MinRimeColors.IconIdle,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),

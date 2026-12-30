@@ -14,6 +14,9 @@
     <string name="cd_expand_candidates">Expand Candidates</string>
     <string name="cd_collapse_candidates">Collapse Candidates</string>
     <string name="cd_delete">Delete</string>
+    <string name="cd_symbol_lock">Lock Symbol Panel</string>
+    <string name="cd_page_up">Previous Page</string>
+    <string name="cd_page_down">Next Page</string>
 
     <!-- Main Keyboard Labels -->
     <string name="key_123">123</string>
@@ -39,7 +42,6 @@
     <string name="cursor_paste">Paste</string>
     <string name="cursor_tab">Tab</string>
     <string name="cursor_del">Del</string>
-    <string name="cursor_backspace">⌫</string>
     <string name="cursor_back">Back</string>
 
     <!-- Symbol Categories -->

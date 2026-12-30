@@ -1,6 +1,7 @@
 package com.minrime.ime.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -36,7 +38,7 @@ import kotlin.math.ceil
  * 4x5 Grouped Symbol Panel:
  * - Top bar: Common, Chinese, English, URL, Math, Email, Brackets
  * - Columns 1..4 (4x4 = 16 symbols per page)
- * - Column 5: Lock (🔒), Page Up (▲), Page Down (▼), Back
+ * - Column 5: monochrome Lock icon, Page Up, Page Down, Back
  */
 @Composable
 fun SymbolPanel(
@@ -76,10 +78,14 @@ fun SymbolPanel(
         ) {
             itemsIndexed(categories) { idx, category ->
                 val active = idx == selectedCategoryIdx
+                val shape = RoundedCornerShape(8.dp)
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (active) MinRimeColors.AccentMuted else MinRimeColors.KeyFuncSurface)
+                        .clip(shape)
+                        .background(if (active) MinRimeColors.ToggleActiveBg else MinRimeColors.KeyFuncSurface)
+                        .then(
+                            if (active) Modifier.border(1.dp, MinRimeColors.ToggleActiveBorder, shape) else Modifier,
+                        )
                         .clickable {
                             selectedCategoryIdx = idx
                             page = 0
@@ -89,9 +95,9 @@ fun SymbolPanel(
                 ) {
                     Text(
                         text = stringResource(category.titleRes),
-                        color = if (active) MinRimeColors.Accent else MinRimeColors.TextSecondary,
+                        color = if (active) Color.White else MinRimeColors.TextSecondary,
                         fontSize = 12.sp,
-                        fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                     )
                 }
             }
@@ -133,34 +139,41 @@ fun SymbolPanel(
                         }
                     }
 
-                    // 5th column: 🔒, ▲, ▼, Back
+                    // 5th column: monochrome Lock icon, Page Up, Page Down, Back
                     when (row) {
-                        0 -> PanelKeyButton(
-                            text = if (locked) "🔒" else "🔓",
-                            containerColor = if (locked) MinRimeColors.KeyAccentSurface else MinRimeColors.KeyFuncSurface,
-                            fontSize = 15.sp,
+                        0 -> PanelIconKeyButton(
+                            iconRes = if (locked) R.drawable.ic_lock else R.drawable.ic_lock_open,
+                            contentDescription = stringResource(R.string.cd_symbol_lock),
+                            containerColor = if (locked) MinRimeColors.ToggleActiveBg else MinRimeColors.KeyFuncSurface,
+                            borderColor = if (locked) MinRimeColors.ToggleActiveBorder else null,
+                            iconTint = if (locked) Color.White else MinRimeColors.IconIdle,
+                            iconSize = 19.dp,
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight(),
                             onClick = onToggleLock,
                         )
 
-                        1 -> PanelKeyButton(
-                            text = "▲",
+                        1 -> PanelIconKeyButton(
+                            iconRes = R.drawable.ic_chevron_up,
+                            contentDescription = stringResource(R.string.cd_page_up),
                             containerColor = MinRimeColors.KeyFuncSurface,
+                            iconTint = MinRimeColors.IconIdle,
+                            iconSize = 22.dp,
                             enabled = safePage > 0,
-                            fontSize = 15.sp,
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight(),
                             onClick = { page = (safePage - 1).coerceAtLeast(0) },
                         )
 
-                        2 -> PanelKeyButton(
-                            text = "▼",
+                        2 -> PanelIconKeyButton(
+                            iconRes = R.drawable.ic_chevron_down,
+                            contentDescription = stringResource(R.string.cd_page_down),
                             containerColor = MinRimeColors.KeyFuncSurface,
+                            iconTint = MinRimeColors.IconIdle,
+                            iconSize = 22.dp,
                             enabled = safePage < totalPages - 1,
-                            fontSize = 15.sp,
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight(),
@@ -169,8 +182,9 @@ fun SymbolPanel(
 
                         else -> PanelKeyButton(
                             text = stringResource(R.string.cursor_back),
-                            containerColor = MinRimeColors.KeyFuncSurface,
+                            containerColor = MinRimeColors.KeyAccentSurface,
                             fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight(),
