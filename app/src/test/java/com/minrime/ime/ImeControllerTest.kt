@@ -241,4 +241,89 @@ class ImeControllerTest {
         ctrl.onClearComposing()
         assertEquals(0, sink.backwardDeletes)
     }
+
+    @Test
+    fun predictionOnlyBarHandlesBackspaceSpacePunctuationAndSelection() = runTest {
+        var isComposing = false
+        var predictions = emptyList<RimeCandidate>()
+
+        val predictRime = object : RimeBackend {
+            override var isReady: Boolean = true
+            override suspend fun processKey(keycode: Int, mask: Int): RimeKeyResult {
+                if (keycode == 0xff08) {
+                    isComposing = false
+                    predictions = emptyList()
+                    return RimeKeyResult(handled = true, context = RimeContext())
+                }
+                isComposing = true
+                predictions = emptyList()
+                return RimeKeyResult(
+                    handled = true,
+                    context = RimeContext(composing = true, preedit = "jt", candidates = listOf(RimeCandidate("今天"))),
+                )
+            }
+
+            override suspend fun selectCandidate(index: Int): RimeKeyResult {
+                return if (isComposing) {
+                    isComposing = false
+                    predictions = listOf(RimeCandidate("晚上"), RimeCandidate("天气"))
+                    // Simulate Wanxiang user_predict_post injecting Segment(0,0): composing=false, candidates non-empty.
+                    RimeKeyResult(
+                        handled = true,
+                        commitText = "今天",
+                        context = RimeContext(composing = false, preedit = "", candidates = predictions),
+                    )
+                } else {
+                    val chosen = predictions.getOrNull(index)?.text
+                    predictions = emptyList()
+                    RimeKeyResult(handled = chosen != null, commitText = chosen, context = RimeContext())
+                }
+            }
+
+            override suspend fun deleteCandidate(index: Int): RimeContext = RimeContext()
+            override suspend fun clearComposition(): RimeContext {
+                isComposing = false
+                predictions = emptyList()
+                return RimeContext()
+            }
+            override suspend fun setAsciiMode(ascii: Boolean) {}
+            override suspend fun flushUserData() {}
+        }
+
+        val sink = FakeSink()
+        val ctrl = ImeController(predictRime, sink)
+
+        // 1. Trigger prediction bar after selecting "今天".
+        ctrl.onPrimaryLetter('j')
+        ctrl.onSelectCandidate(0)
+        assertFalse(ctrl.state.value.composing)
+        assertEquals(2, ctrl.state.value.candidates.size)
+
+        // 2. Backspace dismisses prediction bar without deleting committed text.
+        ctrl.onBackspace()
+        assertTrue(ctrl.state.value.candidates.isEmpty())
+        assertEquals(0, sink.backwardDeletes)
+
+        // 3. Space dismisses prediction bar and inserts normal space.
+        ctrl.onPrimaryLetter('j')
+        ctrl.onSelectCandidate(0)
+        assertEquals(2, ctrl.state.value.candidates.size)
+        ctrl.onSpace()
+        assertTrue(ctrl.state.value.candidates.isEmpty())
+        assertEquals(" ", sink.committed.last())
+
+        // 4. Punctuation clears prediction bar before committing comma.
+        ctrl.onPrimaryLetter('j')
+        ctrl.onSelectCandidate(0)
+        ctrl.onMainPunctuation(',')
+        assertTrue(ctrl.state.value.candidates.isEmpty())
+        assertEquals(",", sink.committed.last())
+
+        // 5. Tapping a prediction candidate commits it directly.
+        ctrl.onPrimaryLetter('j')
+        ctrl.onSelectCandidate(0)
+        ctrl.onSelectCandidate(0)
+        assertEquals("晚上", sink.committed.last())
+        assertTrue(ctrl.state.value.candidates.isEmpty())
+    }
 }

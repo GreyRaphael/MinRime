@@ -96,7 +96,7 @@
     <string name="settings_feature_auto_encode_desc">Learn newly combined word sequences into user dictionary</string>
     <string name="settings_feature_backspace_clear">Swipe Backspace Left to Clear</string>
     <string name="settings_feature_backspace_clear_desc">Swipe left on Backspace to clear current composing pinyin</string>
-    <string name="settings_feature_predict">Context Prediction (Wanxiang)</string>
+    <string name="settings_feature_predict">Context Prediction (Wanxiang only)</string>
     <string name="settings_feature_predict_off">Off</string>
     <string name="settings_feature_predict_reorder">Reorder</string>
     <string name="settings_feature_predict_post">Suggest</string>

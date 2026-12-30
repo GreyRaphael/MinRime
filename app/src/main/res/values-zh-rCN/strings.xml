@@ -96,7 +96,7 @@
     <string name="settings_feature_auto_encode_desc">将连续上屏的词组自动记入用户词库，下次连打直出</string>
     <string name="settings_feature_backspace_clear">退格键左滑清空拼音</string>
     <string name="settings_feature_backspace_clear_desc">按住退格键向左滑动，一键清空当前未上屏拼音</string>
-    <string name="settings_feature_predict">上下文学习与联想（万象）</string>
+    <string name="settings_feature_predict">上下文学习与联想（仅万象方案生效）</string>
     <string name="settings_feature_predict_off">关闭</string>
     <string name="settings_feature_predict_reorder">上下文调频</string>
     <string name="settings_feature_predict_post">弹出联想</string>

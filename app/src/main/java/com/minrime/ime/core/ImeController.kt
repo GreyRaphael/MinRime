@@ -89,6 +89,7 @@ class ImeController(
                 sink.commitText(charToSend.toString())
             }
         } else {
+            dismissPredictionIfActive()
             sink.commitText(charToSend.toString())
         }
 
@@ -123,6 +124,7 @@ class ImeController(
             if (raw.isNotEmpty()) sink.commitText(raw)
             applyContext(ctx)
         } else {
+            dismissPredictionIfActive()
             sink.commitText(" ")
         }
     }
@@ -134,16 +136,22 @@ class ImeController(
 
     suspend fun onBackspace() {
         val current = _state.value
-        if (current.composing) {
-            val result = rime.processKey(X11_KEY_BACKSPACE)
-            applyRimeResult(result.commitText, result.context)
-        } else {
-            sink.deleteBackward()
+        when {
+            current.composing -> {
+                val result = rime.processKey(X11_KEY_BACKSPACE)
+                applyRimeResult(result.commitText, result.context)
+            }
+            current.hasPredictionOnly() -> {
+                val result = rime.processKey(X11_KEY_BACKSPACE)
+                applyRimeResult(result.commitText, result.context)
+                dismissPredictionIfActive()
+            }
+            else -> sink.deleteBackward()
         }
     }
 
     suspend fun onClearComposing() {
-        if (_state.value.composing) {
+        if (_state.value.composing || _state.value.candidates.isNotEmpty()) {
             val ctx = rime.clearComposition()
             applyContext(ctx)
         }
@@ -161,6 +169,7 @@ class ImeController(
             }
             applyContext(ctx)
         } else {
+            dismissPredictionIfActive()
             sink.performEnterAction(current.enterAction)
         }
     }
@@ -229,7 +238,7 @@ class ImeController(
     }
 
     suspend fun openPanel(panel: ActivePanel) {
-        if (panel != ActivePanel.QWERTY && _state.value.composing) {
+        if (panel != ActivePanel.QWERTY && (_state.value.composing || _state.value.candidates.isNotEmpty())) {
             commitComposingBeforeDirectText()
         }
         _state.update { current ->
@@ -296,9 +305,21 @@ class ImeController(
         sink.openSettingsActivity(action)
     }
 
+    private fun ImeUiState.hasPredictionOnly(): Boolean = !composing && candidates.isNotEmpty()
+
+    private suspend fun dismissPredictionIfActive() {
+        if (_state.value.hasPredictionOnly()) {
+            val ctx = rime.clearComposition()
+            applyContext(ctx)
+        }
+    }
+
     private suspend fun commitComposingBeforeDirectText() {
         val current = _state.value
-        if (!current.composing) return
+        if (!current.composing) {
+            dismissPredictionIfActive()
+            return
+        }
         if (current.candidates.isNotEmpty()) {
             val res = rime.selectCandidate(0)
             applyRimeResult(res.commitText, res.context)
@@ -308,6 +329,7 @@ class ImeController(
                 if (left.isNotEmpty()) sink.commitText(left)
                 applyContext(ctx)
             }
+            dismissPredictionIfActive()
         } else {
             commitRawPreeditIfComposing()
         }
@@ -315,7 +337,10 @@ class ImeController(
 
     private suspend fun commitRawPreeditIfComposing() {
         val current = _state.value
-        if (!current.composing) return
+        if (!current.composing) {
+            dismissPredictionIfActive()
+            return
+        }
         val raw = current.preedit
         val ctx = rime.clearComposition()
         if (raw.isNotEmpty()) sink.commitText(raw)
@@ -340,7 +365,11 @@ class ImeController(
                 composing = context.composing,
                 preedit = context.preedit,
                 candidates = context.candidates,
-                candidatesExpanded = if (context.composing) it.candidatesExpanded else false,
+                candidatesExpanded = if (context.composing || context.candidates.isNotEmpty()) {
+                    it.candidatesExpanded
+                } else {
+                    false
+                },
             )
         }
     }
