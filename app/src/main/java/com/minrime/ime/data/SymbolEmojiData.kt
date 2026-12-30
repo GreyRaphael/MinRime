@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import com.minrime.ime.R
 
 data class SymbolCategory(
+    val id: String,
     @StringRes val titleRes: Int,
     val symbols: List<String>,
 )
@@ -16,23 +17,37 @@ data class EmojiCategory(
 
 object SymbolEmojiData {
 
+    const val SYMBOL_COMMON_ID = "common"
+
     val NUMBER_SIDE_SYMBOLS: List<String> = listOf(
         "+", "-", "×", "/", ":", "@", "#", "%", "=", "(", ")", "_", "$", "￥",
     )
 
+    // Minimal starter fallback for Common before the user builds up their own symbol history.
+    val DEFAULT_COMMON_SYMBOLS: List<String> = listOf(
+        "，", "。", "？", "！", "、", "：", "；", "……",
+        "（", "）", "【", "】", "《", "》", "—", "~",
+    )
+
+    // Curated starter set for the always-visible Frequent emoji tab.
+    val DEFAULT_FREQUENT_EMOJIS: List<String> = listOf(
+        "😂", "❤️", "👍", "😊", "😭", "🙏", "🔥", "🎉",
+        "👌", "🤔", "😅", "🤣", "😍", "👏", "💪", "✨",
+        "😎", "🥺", "🥳", "💯", "🤝", "👀", "🙌", "☕",
+        "😁", "😄", "✅", "🚀",
+    )
+
+    // Category order: Common, Chinese, English, Brackets (right after English), URL, Math, Email.
     val SYMBOL_CATEGORIES: List<SymbolCategory> = listOf(
         SymbolCategory(
-            R.string.sym_cat_common,
-            listOf(
-                ",", ".", "?", "!", ":", ";", "'", "\"",
-                "-", "_", "/", "@", "#", "$", "%", "&",
-                "，", "。", "？", "！", "、", "：", "；", "……",
-                "（", "）", "【", "】", "《", "》", "—", "~",
-            ),
+            id = SYMBOL_COMMON_ID,
+            titleRes = R.string.sym_cat_common,
+            symbols = DEFAULT_COMMON_SYMBOLS,
         ),
         SymbolCategory(
-            R.string.sym_cat_zh,
-            listOf(
+            id = "zh",
+            titleRes = R.string.sym_cat_zh,
+            symbols = listOf(
                 "，", "。", "、", "；", "：", "？", "！", "“",
                 "”", "‘", "’", "（", "）", "【", "】", "《",
                 "》", "「", "」", "『", "』", "—", "……", "·",
@@ -40,8 +55,9 @@ object SymbolEmojiData {
             ),
         ),
         SymbolCategory(
-            R.string.sym_cat_en,
-            listOf(
+            id = "en",
+            titleRes = R.string.sym_cat_en,
+            symbols = listOf(
                 ",", ".", "?", "!", ":", ";", "'", "\"",
                 "(", ")", "[", "]", "{", "}", "-", "_",
                 "/", "\\", "|", "~", "`", "@", "#", "$",
@@ -49,16 +65,26 @@ object SymbolEmojiData {
             ),
         ),
         SymbolCategory(
-            R.string.sym_cat_url,
-            listOf(
+            id = "brackets",
+            titleRes = R.string.sym_cat_brackets,
+            symbols = listOf(
+                "()", "（）", "[]", "【】", "{}", "《》", "<>", "「」",
+                "『』", "\"\"", "“”", "''", "‘’", "〔〕", "〈〉", "〖〗",
+            ),
+        ),
+        SymbolCategory(
+            id = "url",
+            titleRes = R.string.sym_cat_url,
+            symbols = listOf(
                 "https://", "http://", "www.", ".com", ".cn", ".org", ".net", ".io",
                 ".dev", ".app", ".edu", ".gov", "/", ":", "?", "&",
                 "=", "#", "%", "-", "_", ".", "~", "localhost:",
             ),
         ),
         SymbolCategory(
-            R.string.sym_cat_math,
-            listOf(
+            id = "math",
+            titleRes = R.string.sym_cat_math,
+            symbols = listOf(
                 "+", "-", "×", "÷", "=", "≠", "≈", "≤",
                 "≥", "<", ">", "±", "∞", "√", "∑", "∏",
                 "∫", "π", "°", "‰", "%", "^", "²", "³",
@@ -66,19 +92,13 @@ object SymbolEmojiData {
             ),
         ),
         SymbolCategory(
-            R.string.sym_cat_email,
-            listOf(
+            id = "email",
+            titleRes = R.string.sym_cat_email,
+            symbols = listOf(
                 "@gmail.com", "@qq.com", "@163.com", "@126.com",
                 "@outlook.com", "@icloud.com", "@foxmail.com", "@hotmail.com",
                 "@proton.me", "@yahoo.com", "@", ".com",
                 ".cn", ".edu.cn", ".org", "_",
-            ),
-        ),
-        SymbolCategory(
-            R.string.sym_cat_brackets,
-            listOf(
-                "()", "（）", "[]", "【】", "{}", "《》", "<>", "「」",
-                "『』", "\"\"", "“”", "''", "‘’", "〔〕", "〈〉", "〖〗",
             ),
         ),
     )

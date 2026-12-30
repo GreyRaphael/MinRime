@@ -5,4 +5,6 @@
 -keep class com.minrime.ime.rime.RimeCandidate$* { *; }
 -keep class com.minrime.ime.rime.RimeSchemaInfo { *; }
 -keep class com.minrime.ime.rime.RimeSchemaInfo$* { *; }
+-keep class com.minrime.ime.data.UsageEntry { *; }
+-keep class com.minrime.ime.data.UsageEntry$* { *; }
 -keepattributes *Annotation*

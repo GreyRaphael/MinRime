@@ -80,7 +80,12 @@ fun KeyboardRoot(
                     NumberPanel(
                         heightDp = settings.keyboardHeightDp,
                         enterAction = uiState.enterAction,
-                        onCommit = { text -> controller.onDirectCommit(text) },
+                        onCommit = { text ->
+                            controller.onDirectCommit(text)
+                            if (text.none { it.isDigit() }) {
+                                scope.launch { container.prefs.recordSymbolUsage(text) }
+                            }
+                        },
                         onBackspace = { scope.launch { controller.onBackspace() } },
                         onSpace = { scope.launch { controller.onSpace() } },
                         onEnter = { scope.launch { controller.onEnter() } },
@@ -92,7 +97,11 @@ fun KeyboardRoot(
                     SymbolPanel(
                         heightDp = settings.keyboardHeightDp,
                         locked = uiState.symbolLocked,
-                        onSelectSymbol = { sym -> controller.onSymbolSelected(sym) },
+                        commonSymbols = settings.frequentSymbols,
+                        onSelectSymbol = { sym ->
+                            controller.onSymbolSelected(sym)
+                            scope.launch { container.prefs.recordSymbolUsage(sym) }
+                        },
                         onToggleLock = { controller.toggleSymbolLock() },
                         onBack = { controller.backToQwerty() },
                     )
@@ -133,10 +142,10 @@ fun KeyboardRoot(
                 uiState.panel == ActivePanel.EMOJI -> {
                     EmojiPanel(
                         heightDp = settings.keyboardHeightDp,
-                        recentEmojis = settings.recentEmojis,
+                        frequentEmojis = settings.frequentEmojis,
                         onSelectEmoji = { emoji ->
                             controller.onDirectCommit(emoji)
-                            scope.launch { container.prefs.recordRecentEmoji(emoji) }
+                            scope.launch { container.prefs.recordEmojiUsage(emoji) }
                         },
                         onBackspace = { scope.launch { controller.onBackspace() } },
                         onBack = { controller.backToQwerty() },
@@ -194,7 +203,12 @@ private fun QwertyKeyboardHost(
             }
 
             override fun onSwipeUpChar(text: String) {
-                scope.launch { controller.onSwipeUpChar(text) }
+                scope.launch {
+                    controller.onSwipeUpChar(text)
+                    if (text.none { it.isDigit() }) {
+                        container.prefs.recordSymbolUsage(text)
+                    }
+                }
             }
 
             override fun onMainPunctuation(ch: Char) {

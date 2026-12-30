@@ -54,7 +54,7 @@
     <string name="sym_cat_brackets">括号</string>
 
     <!-- Emoji 分组 -->
-    <string name="emoji_cat_recent">最近</string>
+    <string name="emoji_cat_recent">常用</string>
     <string name="emoji_cat_smileys">笑脸</string>
     <string name="emoji_cat_people">人物</string>
     <string name="emoji_cat_nature">自然</string>

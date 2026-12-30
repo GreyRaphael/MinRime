@@ -19,7 +19,8 @@ data class MinRimeSettings(
     val keyboardHeightDp: Int = DEFAULT_KEYBOARD_HEIGHT_DP,
     val fuzzyPinyin: FuzzyPinyinConfig = FuzzyPinyinConfig(),
     val activeSchemaId: String = "",
-    val recentEmojis: List<String> = emptyList(),
+    val frequentEmojis: List<String> = SymbolEmojiData.DEFAULT_FREQUENT_EMOJIS,
+    val frequentSymbols: List<String> = SymbolEmojiData.DEFAULT_COMMON_SYMBOLS,
 ) {
     companion object {
         const val MIN_KEYBOARD_HEIGHT_DP = 220
@@ -33,6 +34,8 @@ class PrefsRepository(context: Context) {
     private val dataStore = context.applicationContext.minRimeDataStore
 
     val settingsFlow: Flow<MinRimeSettings> = dataStore.data.map { prefs ->
+        val emojiEntries = UsageRanking.decode(prefs[KEY_EMOJI_USAGE])
+        val symbolEntries = UsageRanking.decode(prefs[KEY_SYMBOL_USAGE])
         MinRimeSettings(
             keyboardHeightDp = (prefs[KEY_HEIGHT] ?: MinRimeSettings.DEFAULT_KEYBOARD_HEIGHT_DP)
                 .coerceIn(MinRimeSettings.MIN_KEYBOARD_HEIGHT_DP, MinRimeSettings.MAX_KEYBOARD_HEIGHT_DP),
@@ -41,9 +44,16 @@ class PrefsRepository(context: Context) {
                 ruleIds = prefs[KEY_FUZZY_RULES] ?: FuzzyRule.DEFAULT_RULE_IDS,
             ),
             activeSchemaId = prefs[KEY_ACTIVE_SCHEMA] ?: "",
-            recentEmojis = (prefs[KEY_RECENT_EMOJIS] ?: "")
-                .split('|')
-                .filter { it.isNotBlank() },
+            frequentEmojis = UsageRanking.rankedItems(
+                entries = emojiEntries,
+                defaults = SymbolEmojiData.DEFAULT_FREQUENT_EMOJIS,
+                maxResult = MAX_FREQUENT_EMOJIS,
+            ),
+            frequentSymbols = UsageRanking.rankedItems(
+                entries = symbolEntries,
+                defaults = SymbolEmojiData.DEFAULT_COMMON_SYMBOLS,
+                maxResult = MAX_FREQUENT_SYMBOLS,
+            ),
         )
     }
 
@@ -70,23 +80,32 @@ class PrefsRepository(context: Context) {
         dataStore.edit { it[KEY_ACTIVE_SCHEMA] = schemaId }
     }
 
-    suspend fun recordRecentEmoji(emoji: String) {
+    suspend fun recordEmojiUsage(emoji: String) {
         if (emoji.isBlank()) return
         dataStore.edit { prefs ->
-            val existing = (prefs[KEY_RECENT_EMOJIS] ?: "")
-                .split('|')
-                .filter { it.isNotBlank() && it != emoji }
-            val updated = (listOf(emoji) + existing).take(MAX_RECENT_EMOJIS)
-            prefs[KEY_RECENT_EMOJIS] = updated.joinToString("|")
+            val current = UsageRanking.decode(prefs[KEY_EMOJI_USAGE])
+            val updated = UsageRanking.record(current, emoji, MAX_FREQUENT_EMOJIS)
+            prefs[KEY_EMOJI_USAGE] = UsageRanking.encode(updated)
+        }
+    }
+
+    suspend fun recordSymbolUsage(symbol: String) {
+        if (symbol.isBlank()) return
+        dataStore.edit { prefs ->
+            val current = UsageRanking.decode(prefs[KEY_SYMBOL_USAGE])
+            val updated = UsageRanking.record(current, symbol, MAX_FREQUENT_SYMBOLS)
+            prefs[KEY_SYMBOL_USAGE] = UsageRanking.encode(updated)
         }
     }
 
     companion object {
-        private const val MAX_RECENT_EMOJIS = 24
+        private const val MAX_FREQUENT_EMOJIS = 28
+        private const val MAX_FREQUENT_SYMBOLS = 32
         private val KEY_HEIGHT: Preferences.Key<Int> = intPreferencesKey("keyboard_height_dp")
         private val KEY_FUZZY_ENABLED: Preferences.Key<Boolean> = booleanPreferencesKey("fuzzy_enabled")
         private val KEY_FUZZY_RULES: Preferences.Key<Set<String>> = stringSetPreferencesKey("fuzzy_rules")
         private val KEY_ACTIVE_SCHEMA: Preferences.Key<String> = stringPreferencesKey("active_schema_id")
-        private val KEY_RECENT_EMOJIS: Preferences.Key<String> = stringPreferencesKey("recent_emojis")
+        private val KEY_EMOJI_USAGE: Preferences.Key<String> = stringPreferencesKey("emoji_usage_json")
+        private val KEY_SYMBOL_USAGE: Preferences.Key<String> = stringPreferencesKey("symbol_usage_json")
     }
 }

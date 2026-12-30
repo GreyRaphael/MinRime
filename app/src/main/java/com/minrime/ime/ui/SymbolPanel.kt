@@ -44,11 +44,16 @@ import kotlin.math.ceil
 fun SymbolPanel(
     heightDp: Int,
     locked: Boolean,
+    commonSymbols: List<String>,
     onSelectSymbol: (String) -> Unit,
     onToggleLock: () -> Unit,
     onBack: () -> Unit,
 ) {
-    val categories = SymbolEmojiData.SYMBOL_CATEGORIES
+    val categories = remember(commonSymbols) {
+        SymbolEmojiData.SYMBOL_CATEGORIES.map { cat ->
+            if (cat.id == SymbolEmojiData.SYMBOL_COMMON_ID) cat.copy(symbols = commonSymbols) else cat
+        }
+    }
     var selectedCategoryIdx by remember { mutableIntStateOf(0) }
     var page by remember { mutableIntStateOf(0) }
 

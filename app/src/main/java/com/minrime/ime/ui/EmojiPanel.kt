@@ -43,23 +43,19 @@ import com.minrime.ime.data.SymbolEmojiData
 @Composable
 fun EmojiPanel(
     heightDp: Int,
-    recentEmojis: List<String>,
+    frequentEmojis: List<String>,
     onSelectEmoji: (String) -> Unit,
     onBackspace: () -> Unit,
     onBack: () -> Unit,
 ) {
-    val allCategories = remember(recentEmojis) {
+    val allCategories = remember(frequentEmojis) {
         buildList {
-            if (recentEmojis.isNotEmpty()) {
-                add(EmojiCategory("recent", R.string.emoji_cat_recent, recentEmojis))
-            }
+            add(EmojiCategory("frequent", R.string.emoji_cat_recent, frequentEmojis))
             addAll(SymbolEmojiData.EMOJI_CATEGORIES)
         }
     }
 
-    var selectedCategoryId by remember {
-        mutableStateOf(if (recentEmojis.isNotEmpty()) "recent" else SymbolEmojiData.EMOJI_CATEGORIES.first().id)
-    }
+    var selectedCategoryId by remember { mutableStateOf("frequent") }
     val activeCategory = allCategories.firstOrNull { it.id == selectedCategoryId } ?: allCategories.first()
     val emojis = activeCategory.emojis
 

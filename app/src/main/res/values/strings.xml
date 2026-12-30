@@ -54,7 +54,7 @@
     <string name="sym_cat_brackets">Brackets</string>
 
     <!-- Emoji Categories -->
-    <string name="emoji_cat_recent">Recent</string>
+    <string name="emoji_cat_recent">Frequent</string>
     <string name="emoji_cat_smileys">Smileys</string>
     <string name="emoji_cat_people">People</string>
     <string name="emoji_cat_nature">Nature</string>
