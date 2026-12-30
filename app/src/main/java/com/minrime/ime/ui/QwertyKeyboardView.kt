@@ -18,8 +18,10 @@ import kotlin.math.abs
 
 /**
  * Single custom Canvas view for the dual-layer 26-key QWERTY layout.
- * Handles low-latency multi-touch typing, swipe-up half-width symbols, key preview badge,
- * backspace auto-repeat, and Spacebar horizontal cursor sliding with zero vibration.
+ * - Tap for letter, swipe up for half-width digits/symbols
+ * - Short tap Shift = once; long press Shift = CapsLock
+ * - Hold or drag Space horizontally for responsive cursor movement
+ * - Backspace auto-repeat, zero vibration
  */
 class QwertyKeyboardView(context: Context) : View(context) {
 
@@ -28,6 +30,7 @@ class QwertyKeyboardView(context: Context) : View(context) {
         fun onSwipeUpChar(text: String)
         fun onMainPunctuation(ch: Char)
         fun onShiftTap()
+        fun onShiftLongPress()
         fun onBackspace()
         fun onOpenNumber()
         fun onOpenSymbol()
@@ -75,15 +78,17 @@ class QwertyKeyboardView(context: Context) : View(context) {
     private var enterAction: EnterAction = EnterAction.DEFAULT
 
     private val density = resources.displayMetrics.density
-    private val keyRadius = 7f * density
-    private val keyGapX = 3f * density
-    private val keyGapY = 4.5f * density
+    private val keyRadius = 7.5f * density
+    private val keyGapX = 3.5f * density
+    private val keyGapY = 5f * density
     private val padX = 4f * density
-    private val padTop = 5f * density
+    private val padTop = 6f * density
     private val padBottom = 6f * density
     private val swipeUpThresholdPx = 22f * density
-    private val spaceSlideStartPx = 18f * density
-    private val spaceSlideStepPx = 14f * density
+
+    // Responsive Space cursor gliding: short deadzone + sensitive 7.5dp per character step.
+    private val spaceSlideStartPx = 8f * density
+    private val spaceSlideStepPx = 7.5f * density
 
     private val rows: List<List<KeySpec>> = listOf(
         // Row 1: Q-P with half-width 1-0 swipe-up
@@ -137,6 +142,7 @@ class QwertyKeyboardView(context: Context) : View(context) {
 
     private val activePointers = LinkedHashMap<Int, ActivePointer>()
     private val mainHandler = Handler(Looper.getMainLooper())
+
     private var backspacePointerId: Int? = null
     private val backspaceRepeater = object : Runnable {
         override fun run() {
@@ -147,18 +153,47 @@ class QwertyKeyboardView(context: Context) : View(context) {
         }
     }
 
+    private var shiftPointerId: Int? = null
+    private var shiftLongPressFired: Boolean = false
+    private val shiftLongPressRunnable = Runnable {
+        if (shiftPointerId != null) {
+            shiftLongPressFired = true
+            callbacks?.onShiftLongPress()
+            invalidate()
+        }
+    }
+
+    private var spacePointerId: Int? = null
+    private val spaceHoldRunnable = Runnable {
+        val pid = spacePointerId ?: return@Runnable
+        val pointer = activePointers[pid] ?: return@Runnable
+        if (!pointer.isSpaceSliding) {
+            pointer.isSpaceSliding = true
+            invalidate()
+        }
+    }
+
     private val keyFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val keyBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1.4f * density
+        color = 0xFF93C5FD.toInt()
+    }
     private val keyEdgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
         color = 0xFF0A0B0E.toInt()
     }
+    private val lockIndicatorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = 0xFFFFFFFF.toInt()
+    }
     private val mainTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFFECEEF2.toInt()
+        color = 0xFFF0F2F6.toInt()
         textAlign = Paint.Align.CENTER
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
     private val subTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFF8F96A4.toInt()
+        color = 0xFF98A0AE.toInt()
         textAlign = Paint.Align.CENTER
         typeface = Typeface.create("sans-serif", Typeface.NORMAL)
     }
@@ -168,11 +203,11 @@ class QwertyKeyboardView(context: Context) : View(context) {
     }
     private val bubbleBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 1.25f * density
-        color = 0xFF8AB4F8.toInt()
+        strokeWidth = 1.4f * density
+        color = 0xFF93C5FD.toInt()
     }
     private val bubbleTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFFECEEF2.toInt()
+        color = 0xFFF0F2F6.toInt()
         textAlign = Paint.Align.CENTER
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
@@ -228,7 +263,7 @@ class QwertyKeyboardView(context: Context) : View(context) {
         val rowHeight = rows.firstOrNull()?.firstOrNull()?.rect?.height() ?: return
 
         val letterSize = (rowHeight * 0.40f).coerceIn(15f * density, 22f * density)
-        val funcSize = (rowHeight * 0.27f).coerceIn(11f * density, 14.5f * density)
+        val funcSize = (rowHeight * 0.26f).coerceIn(11f * density, 14.5f * density)
         val subSize = (rowHeight * 0.21f).coerceIn(9.5f * density, 12f * density)
         subTextPaint.textSize = subSize
 
@@ -239,7 +274,6 @@ class QwertyKeyboardView(context: Context) : View(context) {
             }
         }
 
-        // Draw floating preview badges on top of keys so they are never obscured.
         for (pointer in activePointers.values) {
             if (pointer.key.kind == KeyKind.LETTER) {
                 drawPreviewBadge(canvas, pointer, letterSize * 1.25f)
@@ -255,34 +289,43 @@ class QwertyKeyboardView(context: Context) : View(context) {
         funcSize: Float,
     ) {
         val isPressed = active != null
-        val isAccentKey = key.kind == KeyKind.ENTER ||
-            (key.kind == KeyKind.SHIFT && shift != ShiftState.OFF)
+        val isCapsLock = key.kind == KeyKind.SHIFT && shift == ShiftState.CAPS_LOCK
+        val isShiftOnce = key.kind == KeyKind.SHIFT && shift == ShiftState.ONCE
+        val isSpaceSlide = key.kind == KeyKind.SPACE && active?.isSpaceSliding == true
 
         keyFillPaint.color = when {
-            isAccentKey && isPressed -> 0xFF395884.toInt()
-            isAccentKey -> 0xFF2B4366.toInt()
-            isPressed -> 0xFF393F4C.toInt()
-            key.kind == KeyKind.LETTER || key.kind == KeyKind.SPACE -> 0xFF262A32.toInt()
-            else -> 0xFF1E2128.toInt()
+            isCapsLock -> 0xFF2563EB.toInt()
+            isShiftOnce -> 0xFF2B466D.toInt()
+            isSpaceSlide -> 0xFF243B5E.toInt()
+            key.kind == KeyKind.ENTER && isPressed -> 0xFF395C8E.toInt()
+            key.kind == KeyKind.ENTER -> 0xFF2B466D.toInt()
+            isPressed -> 0xFF3B4250.toInt()
+            key.kind == KeyKind.LETTER || key.kind == KeyKind.SPACE -> 0xFF272B34.toInt()
+            else -> 0xFF1F232B.toInt()
         }
 
-        // Subtle 1dp bottom rim shadow for key separation.
         tempRect.set(key.rect.left, key.rect.top + density, key.rect.right, key.rect.bottom + density)
         canvas.drawRoundRect(tempRect, keyRadius, keyRadius, keyEdgePaint)
         canvas.drawRoundRect(key.rect, keyRadius, keyRadius, keyFillPaint)
+
+        // High-contrast border for active toggle states (Shift Once/CapsLock, Space cursor glide).
+        if (isCapsLock || isShiftOnce || isSpaceSlide) {
+            keyBorderPaint.color = if (isCapsLock) 0xFF93C5FD.toInt() else 0xFF60A5FA.toInt()
+            canvas.drawRoundRect(key.rect, keyRadius, keyRadius, keyBorderPaint)
+        }
 
         val cx = key.rect.centerX()
 
         if (key.kind == KeyKind.LETTER) {
             val swipe = key.swipeUp
             if (swipe != null) {
-                subTextPaint.color = if (active?.isSwipingUp == true) 0xFF8AB4F8.toInt() else 0xFF8F96A4.toInt()
+                subTextPaint.color = if (active?.isSwipingUp == true) 0xFF93C5FD.toInt() else 0xFF98A0AE.toInt()
                 val subBaseline = key.rect.top + key.rect.height() * 0.29f
                 canvas.drawText(swipe, cx, subBaseline, subTextPaint)
             }
 
             mainTextPaint.textSize = letterSize
-            mainTextPaint.color = 0xFFECEEF2.toInt()
+            mainTextPaint.color = 0xFFF0F2F6.toInt()
             val label = if (shift != ShiftState.OFF) key.primary.uppercase() else key.primary
             val textBaseline = key.rect.top + key.rect.height() * 0.72f -
                 (mainTextPaint.ascent() + mainTextPaint.descent()) * 0.15f
@@ -291,17 +334,26 @@ class QwertyKeyboardView(context: Context) : View(context) {
             val label = resolveFunctionalLabel(key, active)
             mainTextPaint.textSize = when (key.kind) {
                 KeyKind.COMMA, KeyKind.PERIOD -> letterSize * 0.95f
-                KeyKind.SHIFT, KeyKind.BACKSPACE -> letterSize * 0.90f
+                KeyKind.SHIFT, KeyKind.BACKSPACE -> letterSize * 0.92f
                 else -> funcSize
             }
             mainTextPaint.color = when {
-                key.kind == KeyKind.SHIFT && shift == ShiftState.CAPS_LOCK -> 0xFF8AB4F8.toInt()
-                key.kind == KeyKind.SPACE && active?.isSpaceSliding == true -> 0xFF8AB4F8.toInt()
-                key.kind == KeyKind.SPACE -> 0xFF8F96A4.toInt()
-                else -> 0xFFECEEF2.toInt()
+                isCapsLock || isShiftOnce -> 0xFFFFFFFF.toInt()
+                isSpaceSlide -> 0xFF93C5FD.toInt()
+                key.kind == KeyKind.SPACE -> 0xFF98A0AE.toInt()
+                else -> 0xFFF0F2F6.toInt()
             }
             val cy = key.rect.centerY() - (mainTextPaint.ascent() + mainTextPaint.descent()) / 2f
             canvas.drawText(label, cx, cy, mainTextPaint)
+
+            // Crisp lock underline bar under Shift arrow when CapsLock is active.
+            if (isCapsLock) {
+                val barW = 14f * density
+                val barH = 2.5f * density
+                val barTop = key.rect.bottom - 7.5f * density
+                tempRect.set(cx - barW / 2f, barTop, cx + barW / 2f, barTop + barH)
+                canvas.drawRoundRect(tempRect, barH / 2f, barH / 2f, lockIndicatorPaint)
+            }
         }
     }
 
@@ -311,7 +363,6 @@ class QwertyKeyboardView(context: Context) : View(context) {
         val badgeH = rect.height() * 0.96f
         val cx = rect.centerX().coerceIn(badgeW / 2f + 2f * density, width - badgeW / 2f - 2f * density)
 
-        // Float above the key on Rows 2-3; on Row 1 keep inside view bounds to avoid clipping.
         val aboveTop = rect.top - badgeH - 4f * density
         val top = if (aboveTop >= 2f * density) aboveTop else 2f * density
         tempRect.set(cx - badgeW / 2f, top, cx + badgeW / 2f, top + badgeH)
@@ -330,7 +381,7 @@ class QwertyKeyboardView(context: Context) : View(context) {
         }
 
         bubbleTextPaint.textSize = textSize
-        bubbleTextPaint.color = if (pointer.isSwipingUp) 0xFF8AB4F8.toInt() else 0xFFECEEF2.toInt()
+        bubbleTextPaint.color = if (pointer.isSwipingUp) 0xFF93C5FD.toInt() else 0xFFF0F2F6.toInt()
         val cy = tempRect.centerY() - (bubbleTextPaint.ascent() + bubbleTextPaint.descent()) / 2f
         canvas.drawText(label, tempRect.centerX(), cy, bubbleTextPaint)
     }
@@ -339,7 +390,7 @@ class QwertyKeyboardView(context: Context) : View(context) {
         KeyKind.SHIFT -> when (shift) {
             ShiftState.OFF -> "⇧"
             ShiftState.ONCE -> "⬆"
-            ShiftState.CAPS_LOCK -> "⇪"
+            ShiftState.CAPS_LOCK -> "⬆"
         }
         KeyKind.BACKSPACE -> "⌫"
         KeyKind.NUMBERS -> context.getString(R.string.key_123)
@@ -379,7 +430,6 @@ class QwertyKeyboardView(context: Context) : View(context) {
                 val y = event.getY(idx)
                 val hit = findKeyAt(x, y) ?: return true
 
-                // Rapid two-thumb typing: settle any already-held letter key immediately on next finger down.
                 if (hit.kind == KeyKind.LETTER) {
                     val toSettle = activePointers.values
                         .filter { it.key.kind == KeyKind.LETTER && !it.isSwipingUp }
@@ -393,11 +443,28 @@ class QwertyKeyboardView(context: Context) : View(context) {
                 val pointer = ActivePointer(pid, hit, x, y)
                 activePointers[pid] = pointer
 
-                if (hit.kind == KeyKind.BACKSPACE) {
-                    callbacks?.onBackspace()
-                    backspacePointerId = pid
-                    mainHandler.removeCallbacks(backspaceRepeater)
-                    mainHandler.postDelayed(backspaceRepeater, BACKSPACE_INITIAL_DELAY_MS)
+                when (hit.kind) {
+                    KeyKind.BACKSPACE -> {
+                        callbacks?.onBackspace()
+                        backspacePointerId = pid
+                        mainHandler.removeCallbacks(backspaceRepeater)
+                        mainHandler.postDelayed(backspaceRepeater, BACKSPACE_INITIAL_DELAY_MS)
+                    }
+
+                    KeyKind.SHIFT -> {
+                        shiftPointerId = pid
+                        shiftLongPressFired = false
+                        mainHandler.removeCallbacks(shiftLongPressRunnable)
+                        mainHandler.postDelayed(shiftLongPressRunnable, SHIFT_LONG_PRESS_MS)
+                    }
+
+                    KeyKind.SPACE -> {
+                        spacePointerId = pid
+                        mainHandler.removeCallbacks(spaceHoldRunnable)
+                        mainHandler.postDelayed(spaceHoldRunnable, SPACE_HOLD_SLIDE_MS)
+                    }
+
+                    else -> Unit
                 }
                 invalidate()
             }
@@ -414,7 +481,9 @@ class QwertyKeyboardView(context: Context) : View(context) {
                         val totalDx = x - pointer.downX
                         if (!pointer.isSpaceSliding && abs(totalDx) >= spaceSlideStartPx) {
                             pointer.isSpaceSliding = true
-                            pointer.lastSlideX = x
+                            mainHandler.removeCallbacks(spaceHoldRunnable)
+                            // Start counting steps right from downX so the very first slide feels snappy.
+                            pointer.lastSlideX = pointer.downX
                             needsRedraw = true
                         }
                         if (pointer.isSpaceSliding) {
@@ -443,9 +512,9 @@ class QwertyKeyboardView(context: Context) : View(context) {
                 val idx = event.actionIndex
                 val pid = event.getPointerId(idx)
                 val pointer = activePointers.remove(pid)
-                if (pid == backspacePointerId) {
-                    stopBackspaceRepeat()
-                }
+                if (pid == backspacePointerId) stopBackspaceRepeat()
+                if (pid == shiftPointerId) stopShiftLongPress()
+                if (pid == spacePointerId) stopSpaceHold()
                 if (pointer != null) {
                     dispatchKeyRelease(pointer)
                 }
@@ -453,7 +522,7 @@ class QwertyKeyboardView(context: Context) : View(context) {
             }
 
             MotionEvent.ACTION_CANCEL -> {
-                stopBackspaceRepeat()
+                stopAllTimers()
                 activePointers.clear()
                 invalidate()
             }
@@ -462,14 +531,30 @@ class QwertyKeyboardView(context: Context) : View(context) {
     }
 
     override fun onDetachedFromWindow() {
-        stopBackspaceRepeat()
+        stopAllTimers()
         activePointers.clear()
         super.onDetachedFromWindow()
+    }
+
+    private fun stopAllTimers() {
+        stopBackspaceRepeat()
+        stopShiftLongPress()
+        stopSpaceHold()
     }
 
     private fun stopBackspaceRepeat() {
         backspacePointerId = null
         mainHandler.removeCallbacks(backspaceRepeater)
+    }
+
+    private fun stopShiftLongPress() {
+        shiftPointerId = null
+        mainHandler.removeCallbacks(shiftLongPressRunnable)
+    }
+
+    private fun stopSpaceHold() {
+        spacePointerId = null
+        mainHandler.removeCallbacks(spaceHoldRunnable)
     }
 
     private fun dispatchKeyRelease(pointer: ActivePointer) {
@@ -483,8 +568,11 @@ class QwertyKeyboardView(context: Context) : View(context) {
                     cb.onPrimaryLetter(pointer.key.primary[0])
                 }
             }
-            KeyKind.SHIFT -> cb.onShiftTap()
-            KeyKind.BACKSPACE -> { /* Already handled on ACTION_DOWN + auto-repeat */ }
+            KeyKind.SHIFT -> {
+                if (!shiftLongPressFired) cb.onShiftTap()
+                shiftLongPressFired = false
+            }
+            KeyKind.BACKSPACE -> Unit
             KeyKind.NUMBERS -> cb.onOpenNumber()
             KeyKind.SYMBOL -> cb.onOpenSymbol()
             KeyKind.COMMA -> cb.onMainPunctuation(',')
@@ -501,7 +589,6 @@ class QwertyKeyboardView(context: Context) : View(context) {
                 if (key.rect.contains(x, y)) return key
             }
         }
-        // Nearest key fallback for taps landing in the thin 3dp key gap.
         var best: KeySpec? = null
         var bestDist = Float.MAX_VALUE
         for (row in rows) {
@@ -529,5 +616,7 @@ class QwertyKeyboardView(context: Context) : View(context) {
     companion object {
         private const val BACKSPACE_INITIAL_DELAY_MS = 380L
         private const val BACKSPACE_REPEAT_MS = 55L
+        private const val SHIFT_LONG_PRESS_MS = 380L
+        private const val SPACE_HOLD_SLIDE_MS = 220L
     }
 }

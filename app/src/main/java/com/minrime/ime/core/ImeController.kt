@@ -16,7 +16,6 @@ import kotlinx.coroutines.flow.update
 class ImeController(
     private val rime: RimeBackend,
     private val sink: ImeActionSink,
-    private val clockMillis: () -> Long = { System.currentTimeMillis() },
 ) {
     private val cursorHandler = CursorEditHandler(sink)
 
@@ -24,7 +23,6 @@ class ImeController(
     val state: StateFlow<ImeUiState> = _state.asStateFlow()
 
     private var preferredLang: InputLang = InputLang.PINYIN
-    private var lastShiftTapMs: Long = 0L
 
     suspend fun onStartInput(inputType: Int, imeOptions: Int) {
         val enterAction = resolveEnterAction(imeOptions)
@@ -161,15 +159,21 @@ class ImeController(
     }
 
     fun onShiftTap() {
-        val now = clockMillis()
-        val isDoubleTap = (now - lastShiftTapMs) <= DOUBLE_TAP_MS
-        lastShiftTapMs = now
-
         _state.update { current ->
             val next = when (current.shift) {
                 ShiftState.OFF -> ShiftState.ONCE
-                ShiftState.ONCE -> if (isDoubleTap) ShiftState.CAPS_LOCK else ShiftState.OFF
-                ShiftState.CAPS_LOCK -> ShiftState.OFF
+                ShiftState.ONCE, ShiftState.CAPS_LOCK -> ShiftState.OFF
+            }
+            current.copy(shift = next)
+        }
+    }
+
+    fun onShiftLongPress() {
+        _state.update { current ->
+            val next = if (current.shift == ShiftState.CAPS_LOCK) {
+                ShiftState.OFF
+            } else {
+                ShiftState.CAPS_LOCK
             }
             current.copy(shift = next)
         }
@@ -350,6 +354,5 @@ class ImeController(
 
     companion object {
         private const val X11_KEY_BACKSPACE = 0xff08
-        private const val DOUBLE_TAP_MS = 350L
     }
 }

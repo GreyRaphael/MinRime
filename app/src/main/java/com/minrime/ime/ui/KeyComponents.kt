@@ -1,13 +1,19 @@
 package com.minrime.ime.ui
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -20,8 +26,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -34,27 +42,60 @@ fun PanelKeyButton(
     text: String,
     modifier: Modifier = Modifier,
     containerColor: Color = MinRimeColors.KeySurface,
+    borderColor: Color? = null,
     textColor: Color = MinRimeColors.TextPrimary,
     fontSize: TextUnit = 15.sp,
     fontWeight: FontWeight = FontWeight.Normal,
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
+    val shape = RoundedCornerShape(8.dp)
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(shape)
             .background(containerColor)
+            .then(if (borderColor != null) Modifier.border(1.2.dp, borderColor, shape) else Modifier)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
-            color = if (enabled) textColor else MinRimeColors.TextSecondary.copy(alpha = 0.4f),
+            color = if (enabled) textColor else MinRimeColors.TextSecondary.copy(alpha = 0.38f),
             fontSize = fontSize,
             fontWeight = fontWeight,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+fun PanelIconKeyButton(
+    @DrawableRes iconRes: Int,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    containerColor: Color = MinRimeColors.KeyFuncSurface,
+    borderColor: Color? = null,
+    iconTint: Color = MinRimeColors.IconIdle,
+    iconSize: Dp = 20.dp,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(containerColor)
+            .then(if (borderColor != null) Modifier.border(1.2.dp, borderColor, shape) else Modifier)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = contentDescription,
+            tint = if (enabled) iconTint else MinRimeColors.TextSecondary.copy(alpha = 0.32f),
+            modifier = Modifier.size(iconSize),
         )
     }
 }
@@ -64,11 +105,13 @@ fun PanelKeyButton(
  */
 @Composable
 fun RepeatableKeyButton(
-    text: String,
+    text: String? = null,
+    @DrawableRes iconRes: Int? = null,
+    contentDescription: String? = null,
     modifier: Modifier = Modifier,
     containerColor: Color = MinRimeColors.KeyFuncSurface,
     pressedColor: Color = MinRimeColors.KeySurfacePressed,
-    textColor: Color = MinRimeColors.TextPrimary,
+    contentColor: Color = MinRimeColors.TextPrimary,
     fontSize: TextUnit = 16.sp,
     fontWeight: FontWeight = FontWeight.Medium,
     onTrigger: () -> Unit,
@@ -102,12 +145,45 @@ fun RepeatableKeyButton(
             .padding(horizontal = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = text,
-            color = textColor,
-            fontSize = fontSize,
-            fontWeight = fontWeight,
-            maxLines = 1,
-        )
+        if (iconRes != null) {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = contentDescription,
+                tint = contentColor,
+                modifier = Modifier.size(20.dp),
+            )
+        } else if (text != null) {
+            Text(
+                text = text,
+                color = contentColor,
+                fontSize = fontSize,
+                fontWeight = fontWeight,
+                maxLines = 1,
+            )
+        }
     }
+}
+
+/**
+ * High-contrast dark-mode Switch with unmistakable ON vs OFF states.
+ */
+@Composable
+fun MinRimeSwitch(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Switch(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        modifier = modifier,
+        colors = SwitchDefaults.colors(
+            checkedThumbColor = Color.White,
+            checkedTrackColor = MinRimeColors.ToggleActiveBg,
+            checkedBorderColor = MinRimeColors.ToggleActiveBorder,
+            uncheckedThumbColor = MinRimeColors.SwitchOffThumb,
+            uncheckedTrackColor = MinRimeColors.SwitchOffTrack,
+            uncheckedBorderColor = MinRimeColors.SwitchOffBorder,
+        ),
+    )
 }

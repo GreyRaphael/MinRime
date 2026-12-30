@@ -204,6 +204,10 @@ private fun QwertyKeyboardHost(
                 controller.onShiftTap()
             }
 
+            override fun onShiftLongPress() {
+                controller.onShiftLongPress()
+            }
+
             override fun onBackspace() {
                 scope.launch { controller.onBackspace() }
             }

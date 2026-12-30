@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -18,10 +19,10 @@ import com.minrime.ime.R
 import com.minrime.ime.core.CursorKey
 
 /**
- * 3x5 Cursor & Edit Control Panel (15 keys):
- * Row 1: Select All | Home | ↑ | End | Backspace
- * Row 2: Select     |  ←   | ↓ |  →  | Del
- * Row 3: Cut        | Copy | Paste | Tab | Back
+ * 3x5 Cursor & Edit Control Panel (15 keys) with Select dead-center inside the arrow cross:
+ * Row 1: Select All | Home  |    ↑    |  End  | Backspace
+ * Row 2: Cut        |   ←   | Select  |   →   | Del
+ * Row 3: Copy       | Paste |    ↓    |  Tab  | Back
  */
 @Composable
 fun CursorControlPanel(
@@ -39,7 +40,7 @@ fun CursorControlPanel(
             .padding(6.dp),
         verticalArrangement = Arrangement.spacedBy(gap),
     ) {
-        // Row 1
+        // Row 1: Select All | Home | ↑ | End | Backspace
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -75,15 +76,16 @@ fun CursorControlPanel(
                 onClick = { onCursorKey(CursorKey.END) },
             )
             RepeatableKeyButton(
-                text = stringResource(R.string.cursor_backspace),
+                iconRes = R.drawable.ic_backspace,
+                contentDescription = stringResource(R.string.cd_delete),
                 containerColor = MinRimeColors.KeyFuncSurface,
-                fontSize = 18.sp,
+                contentColor = MinRimeColors.IconIdle,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 onTrigger = { onCursorKey(CursorKey.BACKSPACE) },
             )
         }
 
-        // Row 2
+        // Row 2: Cut | ← | Select (center!) | → | Del
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -91,13 +93,11 @@ fun CursorControlPanel(
             horizontalArrangement = Arrangement.spacedBy(gap),
         ) {
             PanelKeyButton(
-                text = stringResource(R.string.cursor_select),
-                containerColor = if (isSelecting) MinRimeColors.KeyAccentSurface else MinRimeColors.KeyFuncSurface,
-                textColor = if (isSelecting) MinRimeColors.Accent else MinRimeColors.TextPrimary,
+                text = stringResource(R.string.cursor_cut),
+                containerColor = MinRimeColors.KeyFuncSurface,
                 fontSize = 13.sp,
-                fontWeight = if (isSelecting) FontWeight.SemiBold else FontWeight.Normal,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
-                onClick = { onCursorKey(CursorKey.SELECT) },
+                onClick = { onCursorKey(CursorKey.CUT) },
             )
             RepeatableKeyButton(
                 text = "←",
@@ -106,12 +106,15 @@ fun CursorControlPanel(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 onTrigger = { onCursorKey(CursorKey.LEFT) },
             )
-            RepeatableKeyButton(
-                text = "↓",
-                containerColor = MinRimeColors.KeySurface,
-                fontSize = 20.sp,
+            PanelKeyButton(
+                text = stringResource(R.string.cursor_select),
+                containerColor = if (isSelecting) MinRimeColors.ToggleActiveBg else MinRimeColors.KeySurface,
+                borderColor = if (isSelecting) MinRimeColors.ToggleActiveBorder else MinRimeColors.Divider,
+                textColor = if (isSelecting) Color.White else MinRimeColors.TextPrimary,
+                fontSize = 13.sp,
+                fontWeight = if (isSelecting) FontWeight.SemiBold else FontWeight.Medium,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
-                onTrigger = { onCursorKey(CursorKey.DOWN) },
+                onClick = { onCursorKey(CursorKey.SELECT) },
             )
             RepeatableKeyButton(
                 text = "→",
@@ -129,20 +132,13 @@ fun CursorControlPanel(
             )
         }
 
-        // Row 3
+        // Row 3: Copy | Paste | ↓ | Tab | Back
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
             horizontalArrangement = Arrangement.spacedBy(gap),
         ) {
-            PanelKeyButton(
-                text = stringResource(R.string.cursor_cut),
-                containerColor = MinRimeColors.KeyFuncSurface,
-                fontSize = 13.sp,
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-                onClick = { onCursorKey(CursorKey.CUT) },
-            )
             PanelKeyButton(
                 text = stringResource(R.string.cursor_copy),
                 containerColor = MinRimeColors.KeyFuncSurface,
@@ -156,6 +152,13 @@ fun CursorControlPanel(
                 fontSize = 13.sp,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 onClick = { onCursorKey(CursorKey.PASTE) },
+            )
+            RepeatableKeyButton(
+                text = "↓",
+                containerColor = MinRimeColors.KeySurface,
+                fontSize = 20.sp,
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                onTrigger = { onCursorKey(CursorKey.DOWN) },
             )
             PanelKeyButton(
                 text = stringResource(R.string.cursor_tab),

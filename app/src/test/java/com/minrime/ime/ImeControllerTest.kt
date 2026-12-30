@@ -188,18 +188,21 @@ class ImeControllerTest {
     }
 
     @Test
-    fun shiftDoubleTapEnablesCapsLock() = runTest {
-        var now = 1000L
-        val ctrl = ImeController(FakeRime(), FakeSink(), clockMillis = { now })
+    fun shiftShortTapTogglesOnceAndLongPressLocksCaps() = runTest {
+        val ctrl = ImeController(FakeRime(), FakeSink())
 
         ctrl.onShiftTap()
         assertEquals(ShiftState.ONCE, ctrl.state.value.shift)
 
-        now += 150L
+        // Second short tap cancels ONCE back to OFF.
         ctrl.onShiftTap()
+        assertEquals(ShiftState.OFF, ctrl.state.value.shift)
+
+        // Long press locks CAPS_LOCK.
+        ctrl.onShiftLongPress()
         assertEquals(ShiftState.CAPS_LOCK, ctrl.state.value.shift)
 
-        now += 500L
+        // Short tap releases CAPS_LOCK back to OFF.
         ctrl.onShiftTap()
         assertEquals(ShiftState.OFF, ctrl.state.value.shift)
     }
