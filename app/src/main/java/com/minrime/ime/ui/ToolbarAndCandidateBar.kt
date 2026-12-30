@@ -1,5 +1,6 @@
 package com.minrime.ime.ui
 
+import android.graphics.Rect as AndroidRect
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -36,6 +37,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -50,6 +53,7 @@ import com.minrime.ime.core.ImeUiState
 import com.minrime.ime.data.PreeditPosition
 import com.minrime.ime.rime.CandidateCommentFormatter
 import com.minrime.ime.rime.RimeCandidate
+import kotlin.math.roundToInt
 
 private val CompactLineHeightStyle = LineHeightStyle(
     alignment = LineHeightStyle.Alignment.Center,
@@ -57,14 +61,15 @@ private val CompactLineHeightStyle = LineHeightStyle(
 )
 
 private val PreeditTextStyle = TextStyle(
-    fontSize = 11.5.sp,
-    lineHeight = 13.5.sp,
+    fontSize = 11.sp,
+    lineHeight = 13.sp,
+    fontWeight = FontWeight.Medium,
     lineHeightStyle = CompactLineHeightStyle,
 )
 
 private val CandidateCommentTextStyle = TextStyle(
     fontSize = 9.5.sp,
-    lineHeight = 11.sp,
+    lineHeight = 10.5.sp,
     lineHeightStyle = CompactLineHeightStyle,
 )
 
@@ -73,6 +78,67 @@ private val CandidateWordTextStyle = TextStyle(
     lineHeight = 18.sp,
     lineHeightStyle = CompactLineHeightStyle,
 )
+
+private val TopBarHeight = 40.dp
+
+/**
+ * Compact fcitx5-style floating preedit ear-tab docked flush to the top-left of the toolbar.
+ * Only wraps the preedit text width (capped at 220dp with auto-scroll to end); the area to its
+ * right remains 100% transparent and click-through to the underlying app.
+ */
+@Composable
+fun FloatingPreeditEarTab(
+    preedit: String,
+    onClick: () -> Unit,
+    onBoundsChanged: (AndroidRect) -> Unit,
+) {
+    val scrollState = rememberScrollState()
+    LaunchedEffect(preedit) {
+        scrollState.scrollTo(scrollState.maxValue)
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 8.dp),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        val earShape = RoundedCornerShape(
+            topStart = 7.dp,
+            topEnd = 7.dp,
+            bottomStart = 0.dp,
+            bottomEnd = 0.dp,
+        )
+        Box(
+            modifier = Modifier
+                .widthIn(max = 220.dp)
+                .clip(earShape)
+                .background(MinRimeColors.BgToolbar.copy(alpha = 0.94f))
+                .clickable(onClick = onClick)
+                .onGloballyPositioned { coords ->
+                    val r = coords.boundsInWindow()
+                    onBoundsChanged(
+                        AndroidRect(
+                            r.left.roundToInt(),
+                            r.top.roundToInt(),
+                            r.right.roundToInt(),
+                            r.bottom.roundToInt(),
+                        ),
+                    )
+                }
+                .padding(start = 9.dp, end = 9.dp, top = 2.dp, bottom = 1.dp),
+        ) {
+            Row(modifier = Modifier.horizontalScroll(scrollState)) {
+                Text(
+                    text = preedit,
+                    color = MinRimeColors.Accent,
+                    style = PreeditTextStyle,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+        }
+    }
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -95,17 +161,10 @@ fun ToolbarAndCandidateBar(
             .fillMaxWidth()
             .background(MinRimeColors.BgToolbar),
     ) {
-        if (showPreedit && preeditPosition == PreeditPosition.TOP_BAR) {
-            TopPreeditStrip(
-                preedit = state.preedit,
-                onClick = onCommitRawPreedit,
-            )
-        }
-
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(46.dp),
+                .height(TopBarHeight),
             contentAlignment = Alignment.Center,
         ) {
             when {
@@ -156,7 +215,7 @@ private fun IdleToolbar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(46.dp)
+            .height(TopBarHeight)
             .padding(horizontal = 6.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
@@ -207,10 +266,10 @@ private fun ToolbarIconButton(
     active: Boolean,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(9.dp)
     Box(
         modifier = Modifier
-            .size(width = 48.dp, height = 34.dp)
+            .size(width = 48.dp, height = 31.dp)
             .clip(shape)
             .background(if (active) MinRimeColors.ToggleActiveBg else MinRimeColors.ToolbarPillIdle)
             .then(
@@ -227,45 +286,8 @@ private fun ToolbarIconButton(
             painter = painterResource(iconRes),
             contentDescription = contentDescription,
             tint = if (active) Color.White else MinRimeColors.IconIdle,
-            modifier = Modifier.size(21.dp),
+            modifier = Modifier.size(20.dp),
         )
-    }
-}
-
-@Composable
-private fun TopPreeditStrip(
-    preedit: String,
-    onClick: () -> Unit,
-) {
-    val scrollState = rememberScrollState()
-    LaunchedEffect(preedit) {
-        scrollState.scrollTo(scrollState.maxValue)
-    }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 10.dp, end = 10.dp, top = 3.dp, bottom = 0.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val shape = RoundedCornerShape(6.dp)
-        Box(
-            modifier = Modifier
-                .clip(shape)
-                .background(MinRimeColors.ToolbarPillIdle)
-                .border(0.75.dp, MinRimeColors.Divider, shape)
-                .clickable(onClick = onClick)
-                .padding(horizontal = 8.dp, vertical = 2.dp),
-        ) {
-            Row(modifier = Modifier.horizontalScroll(scrollState)) {
-                Text(
-                    text = preedit,
-                    color = MinRimeColors.Accent,
-                    style = PreeditTextStyle,
-                    maxLines = 1,
-                    softWrap = false,
-                )
-            }
-        }
     }
 }
 
@@ -285,7 +307,7 @@ private fun CandidateStrip(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(46.dp),
+            .height(TopBarHeight),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (inlinePreedit.isNotEmpty()) {
@@ -298,7 +320,7 @@ private fun CandidateStrip(
             Box(
                 modifier = Modifier
                     .widthIn(min = 32.dp, max = 92.dp)
-                    .height(28.dp)
+                    .height(26.dp)
                     .clip(pillShape)
                     .background(MinRimeColors.ToolbarPillIdle)
                     .border(0.75.dp, MinRimeColors.Divider, pillShape)
@@ -320,7 +342,7 @@ private fun CandidateStrip(
             Box(
                 modifier = Modifier
                     .width(1.dp)
-                    .height(22.dp)
+                    .height(20.dp)
                     .background(MinRimeColors.Divider),
             )
         }
@@ -346,8 +368,8 @@ private fun CandidateStrip(
                         .padding(
                             start = 9.dp,
                             end = 9.dp,
-                            top = 4.dp,
-                            bottom = if (anyHasComment) 6.dp else 4.dp,
+                            top = 2.dp,
+                            bottom = if (anyHasComment) 5.dp else 2.dp,
                         ),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = if (anyHasComment) Arrangement.Bottom else Arrangement.Center,
@@ -364,7 +386,7 @@ private fun CandidateStrip(
                             maxLines = 1,
                             softWrap = false,
                         )
-                        Spacer(Modifier.height(2.dp))
+                        Spacer(Modifier.height(1.dp))
                     }
                     Text(
                         text = candidate.text,
@@ -380,7 +402,7 @@ private fun CandidateStrip(
 
         Box(
             modifier = Modifier
-                .size(width = 44.dp, height = 40.dp)
+                .size(width = 42.dp, height = TopBarHeight)
                 .clip(RoundedCornerShape(8.dp))
                 .clickable(onClick = onToggleExpand),
             contentAlignment = Alignment.Center,
@@ -393,7 +415,7 @@ private fun CandidateStrip(
                     if (expanded) R.string.cd_collapse_candidates else R.string.cd_expand_candidates,
                 ),
                 tint = MinRimeColors.IconIdle,
-                modifier = Modifier.size(21.dp),
+                modifier = Modifier.size(20.dp),
             )
         }
     }
@@ -408,7 +430,7 @@ private fun DeleteCandidateConfirmBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(46.dp)
+            .height(TopBarHeight)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

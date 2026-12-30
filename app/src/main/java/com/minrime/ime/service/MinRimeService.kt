@@ -3,6 +3,10 @@ package com.minrime.ime.service
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.Rect
+import android.graphics.Region
+import android.graphics.drawable.ColorDrawable
 import android.inputmethodservice.InputMethodService
 import android.os.SystemClock
 import android.view.KeyEvent
@@ -60,6 +64,8 @@ class MinRimeService :
     private lateinit var controller: ImeController
     private var clipboardManager: ClipboardManager? = null
     private var rootViewRef: View? = null
+    private val keyboardBodyBoundsPx = Rect()
+    private val preeditTabBoundsPx = Rect()
 
     private val clipListener = ClipboardManager.OnPrimaryClipChangedListener {
         captureCurrentClipboard()
@@ -98,7 +104,7 @@ class MinRimeService :
 
         val root = FrameLayout(this).apply {
             isForceDarkAllowed = false
-            setBackgroundColor(0xFF121316.toInt())
+            setBackgroundColor(Color.TRANSPARENT)
             setViewTreeLifecycleOwner(this@MinRimeService)
             setViewTreeViewModelStoreOwner(this@MinRimeService)
             setViewTreeSavedStateRegistryOwner(this@MinRimeService)
@@ -110,6 +116,7 @@ class MinRimeService :
 
         val composeView = ComposeView(this).apply {
             isForceDarkAllowed = false
+            setBackgroundColor(Color.TRANSPARENT)
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
                 KeyboardRoot(
@@ -117,6 +124,8 @@ class MinRimeService :
                     container = container,
                     scope = serviceScope,
                     bottomInsetPxFlow = bottomInsetPx,
+                    onKeyboardBodyBoundsChanged = { updateKeyboardBodyBounds(it) },
+                    onPreeditTabBoundsChanged = { updatePreeditTabBounds(it) },
                 )
             }
         }
@@ -157,8 +166,39 @@ class MinRimeService :
         }
     }
 
+    override fun onComputeInsets(outInsets: Insets) {
+        super.onComputeInsets(outInsets)
+        if (keyboardBodyBoundsPx.isEmpty) return
+
+        // Anchor app content inset strictly to the main keyboard body so the floating preedit
+        // ear-tab never shifts/resizes the underlying app, while remaining transparent & click-through
+        // everywhere to the right of the tab.
+        outInsets.contentTopInsets = keyboardBodyBoundsPx.top
+        outInsets.visibleTopInsets = keyboardBodyBoundsPx.top
+        if (!preeditTabBoundsPx.isEmpty) {
+            outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_REGION
+            outInsets.touchableRegion.set(keyboardBodyBoundsPx)
+            outInsets.touchableRegion.op(preeditTabBoundsPx, Region.Op.UNION)
+        } else {
+            outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_VISIBLE
+        }
+    }
+
+    private fun updateKeyboardBodyBounds(bounds: Rect) {
+        if (keyboardBodyBoundsPx == bounds) return
+        keyboardBodyBoundsPx.set(bounds)
+        rootViewRef?.invalidate()
+    }
+
+    private fun updatePreeditTabBounds(bounds: Rect) {
+        if (preeditTabBoundsPx == bounds) return
+        preeditTabBoundsPx.set(bounds)
+        rootViewRef?.invalidate()
+    }
+
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
+        preeditTabBoundsPx.setEmpty()
         serviceScope.launch {
             controller.onFinishInput()
         }
@@ -168,6 +208,7 @@ class MinRimeService :
 
     override fun onWindowHidden() {
         super.onWindowHidden()
+        preeditTabBoundsPx.setEmpty()
         if (lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
             lifecycleRegistry.currentState = Lifecycle.State.STARTED
         }
@@ -182,10 +223,13 @@ class MinRimeService :
     }
 
     private fun attachWindowTreeOwners() {
-        window?.window?.decorView?.let { decor ->
-            decor.setViewTreeLifecycleOwner(this)
-            decor.setViewTreeViewModelStoreOwner(this)
-            decor.setViewTreeSavedStateRegistryOwner(this)
+        window?.window?.let { win ->
+            win.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            win.decorView.let { decor ->
+                decor.setViewTreeLifecycleOwner(this@MinRimeService)
+                decor.setViewTreeViewModelStoreOwner(this@MinRimeService)
+                decor.setViewTreeSavedStateRegistryOwner(this@MinRimeService)
+            }
         }
     }
 

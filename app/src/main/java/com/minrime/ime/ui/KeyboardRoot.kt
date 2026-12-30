@@ -1,16 +1,20 @@
 package com.minrime.ime.ui
 
+import android.graphics.Rect as AndroidRect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -19,9 +23,11 @@ import com.minrime.ime.core.ImeController
 import com.minrime.ime.core.ImeUiState
 import com.minrime.ime.data.AppContainer
 import com.minrime.ime.data.MinRimeSettings
+import com.minrime.ime.data.PreeditPosition
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 @Composable
 fun KeyboardRoot(
@@ -29,6 +35,8 @@ fun KeyboardRoot(
     container: AppContainer,
     scope: CoroutineScope,
     bottomInsetPxFlow: StateFlow<Int>,
+    onKeyboardBodyBoundsChanged: (AndroidRect) -> Unit = {},
+    onPreeditTabBoundsChanged: (AndroidRect) -> Unit = {},
 ) {
     val uiState by controller.state.collectAsState()
     val settings by container.prefs.settingsFlow.collectAsState(initial = MinRimeSettings())
@@ -38,24 +46,57 @@ fun KeyboardRoot(
     val bottomInsetPx by bottomInsetPxFlow.collectAsState()
     val bottomInsetDp = with(LocalDensity.current) { bottomInsetPx.toDp() }
 
+    val showFloatingEarTab = uiState.composing &&
+        uiState.preedit.isNotEmpty() &&
+        uiState.pendingDelete == null &&
+        settings.preeditPosition == PreeditPosition.TOP_BAR
+
+    LaunchedEffect(showFloatingEarTab) {
+        if (!showFloatingEarTab) {
+            onPreeditTabBoundsChanged(AndroidRect())
+        }
+    }
+
     MinRimeTheme {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(MinRimeColors.BgKeyboard),
-        ) {
-            ToolbarAndCandidateBar(
-                state = uiState,
-                preeditPosition = settings.preeditPosition,
-                onOpenPanel = { panel -> scope.launch { controller.openPanel(panel) } },
-                onHideKeyboard = { controller.onHideKeyboard() },
-                onSelectCandidate = { idx -> scope.launch { controller.onSelectCandidate(idx) } },
-                onLongPressCandidate = { idx, text -> controller.requestDeleteCandidate(idx, text) },
-                onConfirmDeleteCandidate = { scope.launch { controller.confirmDeleteCandidate() } },
-                onDismissDeleteCandidate = { controller.dismissDeleteCandidate() },
-                onCommitRawPreedit = { scope.launch { controller.onCommitRawPreedit() } },
-                onToggleExpand = { controller.toggleExpandCandidates() },
-            )
+        // Outer Column stays transparent so the area to the right of the floating preedit ear-tab
+        // shows the underlying app cleanly with touch pass-through.
+        Column(modifier = Modifier.fillMaxWidth()) {
+            if (showFloatingEarTab) {
+                FloatingPreeditEarTab(
+                    preedit = uiState.preedit,
+                    onClick = { scope.launch { controller.onCommitRawPreedit() } },
+                    onBoundsChanged = onPreeditTabBoundsChanged,
+                )
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MinRimeColors.BgKeyboard)
+                    .onGloballyPositioned { coords ->
+                        val r = coords.boundsInWindow()
+                        onKeyboardBodyBoundsChanged(
+                            AndroidRect(
+                                r.left.roundToInt(),
+                                r.top.roundToInt(),
+                                r.right.roundToInt(),
+                                r.bottom.roundToInt(),
+                            ),
+                        )
+                    },
+            ) {
+                ToolbarAndCandidateBar(
+                    state = uiState,
+                    preeditPosition = settings.preeditPosition,
+                    onOpenPanel = { panel -> scope.launch { controller.openPanel(panel) } },
+                    onHideKeyboard = { controller.onHideKeyboard() },
+                    onSelectCandidate = { idx -> scope.launch { controller.onSelectCandidate(idx) } },
+                    onLongPressCandidate = { idx, text -> controller.requestDeleteCandidate(idx, text) },
+                    onConfirmDeleteCandidate = { scope.launch { controller.confirmDeleteCandidate() } },
+                    onDismissDeleteCandidate = { controller.dismissDeleteCandidate() },
+                    onCommitRawPreedit = { scope.launch { controller.onCommitRawPreedit() } },
+                    onToggleExpand = { controller.toggleExpandCandidates() },
+                )
 
             when {
                 uiState.candidatesExpanded && uiState.candidates.isNotEmpty() -> {
@@ -188,6 +229,7 @@ fun KeyboardRoot(
                         .height(bottomInsetDp)
                         .background(MinRimeColors.BgKeyboard),
                 )
+            }
             }
         }
     }
