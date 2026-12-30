@@ -83,6 +83,7 @@ jobs:
           OUT_APK="dist/MinRime-${VERSION}-arm64-v8a.apk"
           cp -f "$SRC_APK" "$OUT_APK"
           ls -lh "$OUT_APK"
+          "${ANDROID_HOME}/build-tools/36.0.0/apksigner" verify --print-certs "$OUT_APK"
           echo "RELEASE_APK=$OUT_APK" >> "$GITHUB_ENV"
 
       - name: Upload APK artifact

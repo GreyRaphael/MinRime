@@ -71,6 +71,7 @@ fun KeyboardRoot(
                     QwertyKeyboardHost(
                         heightDp = settings.keyboardHeightDp,
                         controller = controller,
+                        container = container,
                         scope = scope,
                         uiState = uiState,
                     )
@@ -193,10 +194,11 @@ fun KeyboardRoot(
 private fun QwertyKeyboardHost(
     heightDp: Int,
     controller: ImeController,
+    container: AppContainer,
     scope: CoroutineScope,
     uiState: ImeUiState,
 ) {
-    val callbacks = remember(controller, scope) {
+    val callbacks = remember(controller, container, scope) {
         object : QwertyKeyboardView.Callbacks {
             override fun onPrimaryLetter(letter: Char) {
                 scope.launch { controller.onPrimaryLetter(letter) }
