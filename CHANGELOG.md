@@ -1,5 +1,20 @@
 # 更新日志 (Changelog)
 
+## [v0.1.4] - 2026-12-30
+
+新增双行紧凑候选词拼音/声调注释展示、大幅收紧顶栏拼音与汉字间距，并精简设置页移除冗余个人词库模块。
+
+### 候选栏体验升级
+- **双行紧凑 Rime 注释与声调展示**：候选条与展开候选面板均改为双行紧凑排版——小号拼音/Rime 注释在上（如 `shuō huà` / `shuo hua`）、候选汉字在下（如 `说话`），全部 Rime 注释完整显示，并自动将数字声调（如 `shuo1 hua4`）转为标准声调符号（`shuō huà`）。
+- **多词库声调/注释自动适配**：
+  - 万象带声调版（`rime-wanxiang-base.zip` 等）：自动开启 `tone_hint` 与 `super_comment/candidate_length: 8`，候选词上方直接标出精准词级声调（如 `shuō huà` / `yín háng`）。
+  - 万象精简版（`rime-wanxiang-lite.zip`）：自动开启 `toneless_hint` 与多字词注释（如需完整声调可导入 `rime-wanxiang-base.zip`）。
+  - 雾凇 / 白霜等其他方案：自动启用 `translator/spelling_hints: 8` 与 `keep_comments: true`，并自动去除冗余外层全角括号。
+- **收紧顶栏拼音与候选汉字间距**：重构 `preedit` 与候选栏行高和内边距（启用 `LineHeightStyle.Trim.Both`、统一候选词底线对齐），将原本过大的空白间距缩减过半，观感更精致紧凑。
+
+### 设置页精简
+- **彻底移除“个人词库（User Dictionary）”设置模块**：删除手动录词与备份恢复界面及相关代码，完全交由 `librime` 原生 `enable_user_dict: true` 在日常打字中自动学习与调频（长按候选词仍可删除误学词条），界面更轻量纯粹。
+
 ## [v0.1.3] - 2026-12-30
 
 大幅降低导入词库后的机身存储占用（无需任何额外设置项，覆盖安装升级即可自动生效）。
