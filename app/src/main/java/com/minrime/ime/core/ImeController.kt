@@ -142,6 +142,13 @@ class ImeController(
         }
     }
 
+    suspend fun onClearComposing() {
+        if (_state.value.composing) {
+            val ctx = rime.clearComposition()
+            applyContext(ctx)
+        }
+    }
+
     suspend fun onEnter() {
         val current = _state.value
         if (current.composing) {

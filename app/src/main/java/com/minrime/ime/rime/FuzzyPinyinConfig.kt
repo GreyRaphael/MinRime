@@ -82,21 +82,40 @@ data class FuzzyPinyinConfig(
     val ruleIds: Set<String> = FuzzyRule.DEFAULT_RULE_IDS,
 )
 
+enum class ContextPredictMode(val prefValue: String) {
+    OFF("off"),
+    REORDER("reorder"),
+    POST("post");
+
+    companion object {
+        fun fromPref(value: String?): ContextPredictMode =
+            entries.firstOrNull { it.prefValue == value } ?: OFF
+    }
+}
+
+data class RimeFeatureOptions(
+    val emojiSuggestion: Boolean = true,
+    val keyCorrection: Boolean = false,
+    val contextPredictMode: ContextPredictMode = ContextPredictMode.OFF,
+    val autoEncodeWords: Boolean = false,
+)
+
 object FuzzyPinyinPatchWriter {
 
     /**
-     * Writes or removes MinRime-managed <schemaId>.custom.yaml to enforce half-width punctuation
-     * defaults, optional language model, and optional fuzzy pinyin speller algebra.
+     * Writes or updates MinRime-managed <schemaId>.custom.yaml to enforce user dictionary learning,
+     * feature patches, schema-aware comment hints, optional language model, and optional fuzzy pinyin.
      */
     fun writeSchemaPatch(
         userDir: File,
         schemaId: String,
         fuzzy: FuzzyPinyinConfig,
         grammarModelName: String? = null,
+        features: RimeFeatureOptions = RimeFeatureOptions(),
     ) {
         if (schemaId.isBlank()) return
         val file = File(userDir, "$schemaId.custom.yaml")
-        val content = buildPatchYaml(fuzzy, grammarModelName, schemaId)
+        val content = buildPatchYaml(fuzzy, grammarModelName, schemaId, features)
         if (!file.isFile || file.readText(Charsets.UTF_8) != content) {
             file.writeText(content, Charsets.UTF_8)
         }
@@ -106,12 +125,15 @@ object FuzzyPinyinPatchWriter {
         fuzzy: FuzzyPinyinConfig,
         grammarModelName: String? = null,
         schemaId: String = "",
+        features: RimeFeatureOptions = RimeFeatureOptions(),
     ): String = buildString {
         appendLine("# Auto-managed by MinRime")
         appendLine("patch:")
         appendLine("  translator/enable_user_dict: true")
         appendLine("  translator/enable_sentence: true")
-        appendLine("  translator/enable_encoder: true")
+        appendLine("  translator/enable_encoder: ${features.autoEncodeWords}")
+        appendLine("  translator/encode_commit_history: ${features.autoEncodeWords}")
+        appendLine("  translator/enable_correction: ${features.keyCorrection}")
         when {
             schemaId.startsWith("wanxiang") -> {
                 // Wanxiang already enables spelling_hints + always_show_comments; raise max word

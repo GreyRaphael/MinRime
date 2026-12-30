@@ -8,8 +8,10 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.minrime.ime.rime.ContextPredictMode
 import com.minrime.ime.rime.FuzzyPinyinConfig
 import com.minrime.ime.rime.FuzzyRule
+import com.minrime.ime.rime.RimeFeatureOptions
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -19,9 +21,22 @@ data class MinRimeSettings(
     val keyboardHeightDp: Int = DEFAULT_KEYBOARD_HEIGHT_DP,
     val fuzzyPinyin: FuzzyPinyinConfig = FuzzyPinyinConfig(),
     val activeSchemaId: String = "",
+    val emojiSuggestionEnabled: Boolean = true,
+    val keyCorrectionEnabled: Boolean = false,
+    val contextPredictMode: ContextPredictMode = ContextPredictMode.OFF,
+    val autoEncodeWordsEnabled: Boolean = false,
+    val swipeBackspaceClearEnabled: Boolean = false,
     val frequentEmojis: List<String> = SymbolEmojiData.DEFAULT_FREQUENT_EMOJIS,
     val frequentSymbols: List<String> = SymbolEmojiData.DEFAULT_COMMON_SYMBOLS,
 ) {
+    val rimeFeatures: RimeFeatureOptions
+        get() = RimeFeatureOptions(
+            emojiSuggestion = emojiSuggestionEnabled,
+            keyCorrection = keyCorrectionEnabled,
+            contextPredictMode = contextPredictMode,
+            autoEncodeWords = autoEncodeWordsEnabled,
+        )
+
     companion object {
         const val MIN_KEYBOARD_HEIGHT_DP = 220
         const val MAX_KEYBOARD_HEIGHT_DP = 380
@@ -44,6 +59,11 @@ class PrefsRepository(context: Context) {
                 ruleIds = prefs[KEY_FUZZY_RULES] ?: FuzzyRule.DEFAULT_RULE_IDS,
             ),
             activeSchemaId = prefs[KEY_ACTIVE_SCHEMA] ?: "",
+            emojiSuggestionEnabled = prefs[KEY_EMOJI_SUGGESTION] ?: true,
+            keyCorrectionEnabled = prefs[KEY_KEY_CORRECTION] ?: false,
+            contextPredictMode = ContextPredictMode.fromPref(prefs[KEY_CONTEXT_PREDICT_MODE]),
+            autoEncodeWordsEnabled = prefs[KEY_AUTO_ENCODE_WORDS] ?: false,
+            swipeBackspaceClearEnabled = prefs[KEY_SWIPE_BACKSPACE_CLEAR] ?: false,
             frequentEmojis = UsageRanking.rankedItems(
                 entries = emojiEntries,
                 defaults = SymbolEmojiData.DEFAULT_FREQUENT_EMOJIS,
@@ -80,6 +100,26 @@ class PrefsRepository(context: Context) {
         dataStore.edit { it[KEY_ACTIVE_SCHEMA] = schemaId }
     }
 
+    suspend fun setEmojiSuggestionEnabled(enabled: Boolean) {
+        dataStore.edit { it[KEY_EMOJI_SUGGESTION] = enabled }
+    }
+
+    suspend fun setKeyCorrectionEnabled(enabled: Boolean) {
+        dataStore.edit { it[KEY_KEY_CORRECTION] = enabled }
+    }
+
+    suspend fun setContextPredictMode(mode: ContextPredictMode) {
+        dataStore.edit { it[KEY_CONTEXT_PREDICT_MODE] = mode.prefValue }
+    }
+
+    suspend fun setAutoEncodeWordsEnabled(enabled: Boolean) {
+        dataStore.edit { it[KEY_AUTO_ENCODE_WORDS] = enabled }
+    }
+
+    suspend fun setSwipeBackspaceClearEnabled(enabled: Boolean) {
+        dataStore.edit { it[KEY_SWIPE_BACKSPACE_CLEAR] = enabled }
+    }
+
     suspend fun recordEmojiUsage(emoji: String) {
         if (emoji.isBlank()) return
         dataStore.edit { prefs ->
@@ -105,6 +145,11 @@ class PrefsRepository(context: Context) {
         private val KEY_FUZZY_ENABLED: Preferences.Key<Boolean> = booleanPreferencesKey("fuzzy_enabled")
         private val KEY_FUZZY_RULES: Preferences.Key<Set<String>> = stringSetPreferencesKey("fuzzy_rules")
         private val KEY_ACTIVE_SCHEMA: Preferences.Key<String> = stringPreferencesKey("active_schema_id")
+        private val KEY_EMOJI_SUGGESTION: Preferences.Key<Boolean> = booleanPreferencesKey("emoji_suggestion_enabled")
+        private val KEY_KEY_CORRECTION: Preferences.Key<Boolean> = booleanPreferencesKey("key_correction_enabled")
+        private val KEY_CONTEXT_PREDICT_MODE: Preferences.Key<String> = stringPreferencesKey("context_predict_mode")
+        private val KEY_AUTO_ENCODE_WORDS: Preferences.Key<Boolean> = booleanPreferencesKey("auto_encode_words_enabled")
+        private val KEY_SWIPE_BACKSPACE_CLEAR: Preferences.Key<Boolean> = booleanPreferencesKey("swipe_backspace_clear_enabled")
         private val KEY_EMOJI_USAGE: Preferences.Key<String> = stringPreferencesKey("emoji_usage_json")
         private val KEY_SYMBOL_USAGE: Preferences.Key<String> = stringPreferencesKey("symbol_usage_json")
     }

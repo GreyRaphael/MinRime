@@ -35,6 +35,8 @@ class RimeEngine(context: Context) : RimeBackend {
     private var desiredAsciiMode: Boolean = false
     @Volatile
     private var activeSchemaId: String = ""
+    private var currentFuzzy: FuzzyPinyinConfig = FuzzyPinyinConfig()
+    private var currentFeatures: RimeFeatureOptions = RimeFeatureOptions()
 
     private val _status = MutableStateFlow<RimeEngineStatus>(RimeEngineStatus.Uninitialized)
     val status: StateFlow<RimeEngineStatus> = _status.asStateFlow()
@@ -42,8 +44,14 @@ class RimeEngine(context: Context) : RimeBackend {
     override val isReady: Boolean
         get() = _status.value is RimeEngineStatus.Ready && sessionId != 0L
 
-    suspend fun initialize(preferredSchemaId: String = "", fuzzy: FuzzyPinyinConfig = FuzzyPinyinConfig()) {
+    suspend fun initialize(
+        preferredSchemaId: String = "",
+        fuzzy: FuzzyPinyinConfig = FuzzyPinyinConfig(),
+        features: RimeFeatureOptions = RimeFeatureOptions(),
+    ) {
         withContext(dispatcher) {
+            currentFuzzy = fuzzy
+            currentFeatures = features
             if (!RimeNative.isLibraryLoaded) {
                 _status.value = RimeEngineStatus.NativeMissing
                 return@withContext
@@ -65,7 +73,7 @@ class RimeEngine(context: Context) : RimeBackend {
                     DictImporter.detectPrimaryFullPinyinSchema(userDir).orEmpty()
                 }
                 if (detected.isNotBlank()) {
-                    ensureSchemaPatchAndDefault(detected, fuzzy)
+                    ensureSchemaPatchAndDefault(detected, fuzzy, features)
                 }
 
                 if (!started) {
@@ -90,14 +98,17 @@ class RimeEngine(context: Context) : RimeBackend {
     suspend fun importDictionaryZip(
         inputStream: InputStream,
         fuzzy: FuzzyPinyinConfig,
+        features: RimeFeatureOptions = currentFeatures,
     ): Result<DictImportResult> = withContext(dispatcher) {
+        currentFuzzy = fuzzy
+        currentFeatures = features
         if (!RimeNative.isLibraryLoaded) {
             return@withContext Result.failure(IllegalStateException("librime native library missing"))
         }
         _status.value = RimeEngineStatus.Deploying
         runCatching {
             destroyCurrentSession()
-            val result = DictImporter.importZip(inputStream, userDir, fuzzy)
+            val result = DictImporter.importZip(inputStream, userDir, fuzzy, features)
             redeployOrStartup(result.schemaId)
             result
         }.onFailure { err ->
@@ -109,7 +120,10 @@ class RimeEngine(context: Context) : RimeBackend {
         inputStream: InputStream,
         fileName: String,
         fuzzy: FuzzyPinyinConfig,
+        features: RimeFeatureOptions = currentFeatures,
     ): Result<String> = withContext(dispatcher) {
+        currentFuzzy = fuzzy
+        currentFeatures = features
         if (!RimeNative.isLibraryLoaded) {
             return@withContext Result.failure(IllegalStateException("librime native library missing"))
         }
@@ -121,7 +135,7 @@ class RimeEngine(context: Context) : RimeBackend {
                 DictImporter.detectPrimaryFullPinyinSchema(userDir).orEmpty()
             }
             if (targetSchema.isNotBlank()) {
-                FuzzyPinyinPatchWriter.writeSchemaPatch(userDir, targetSchema, fuzzy, modelName)
+                FuzzyPinyinPatchWriter.writeSchemaPatch(userDir, targetSchema, fuzzy, modelName, features)
                 redeployOrStartup(targetSchema)
             }
             modelName
@@ -132,16 +146,43 @@ class RimeEngine(context: Context) : RimeBackend {
 
     suspend fun applyFuzzyPinyin(fuzzy: FuzzyPinyinConfig) {
         withContext(dispatcher) {
+            currentFuzzy = fuzzy
             val targetSchema = activeSchemaId.ifBlank {
                 DictImporter.detectPrimaryFullPinyinSchema(userDir).orEmpty()
             }
             if (targetSchema.isBlank()) return@withContext
             val gram = findInstalledGramName()
-            FuzzyPinyinPatchWriter.writeSchemaPatch(userDir, targetSchema, fuzzy, gram)
+            FuzzyPinyinPatchWriter.writeSchemaPatch(userDir, targetSchema, fuzzy, gram, currentFeatures)
             if (started) {
                 _status.value = RimeEngineStatus.Deploying
                 destroyCurrentSession()
                 redeployOrStartup(targetSchema)
+            }
+        }
+    }
+
+    suspend fun applyFeatureOptions(features: RimeFeatureOptions) {
+        withContext(dispatcher) {
+            val patchChanged = currentFeatures.keyCorrection != features.keyCorrection ||
+                currentFeatures.autoEncodeWords != features.autoEncodeWords
+            currentFeatures = features
+
+            if (sessionId != 0L && started) {
+                applySessionOptionsForSchema(sessionId, activeSchemaId)
+            }
+
+            if (patchChanged) {
+                val targetSchema = activeSchemaId.ifBlank {
+                    DictImporter.detectPrimaryFullPinyinSchema(userDir).orEmpty()
+                }
+                if (targetSchema.isBlank()) return@withContext
+                val gram = findInstalledGramName()
+                FuzzyPinyinPatchWriter.writeSchemaPatch(userDir, targetSchema, currentFuzzy, gram, features)
+                if (started) {
+                    _status.value = RimeEngineStatus.Deploying
+                    destroyCurrentSession()
+                    redeployOrStartup(targetSchema)
+                }
             }
         }
     }
@@ -213,14 +254,18 @@ class RimeEngine(context: Context) : RimeBackend {
         }
     }
 
-    private fun ensureSchemaPatchAndDefault(schemaId: String, fuzzy: FuzzyPinyinConfig) {
+    private fun ensureSchemaPatchAndDefault(
+        schemaId: String,
+        fuzzy: FuzzyPinyinConfig,
+        features: RimeFeatureOptions,
+    ) {
         val defaultCustom = File(userDir, "default.custom.yaml")
         if (!defaultCustom.exists()) {
             DictImporter.writeDefaultCustomYaml(userDir, schemaId)
         }
         // Only writes when missing or content differs, so existing installs pick up patch updates
         // cleanly without triggering unnecessary redeploys on normal startups.
-        FuzzyPinyinPatchWriter.writeSchemaPatch(userDir, schemaId, fuzzy, findInstalledGramName())
+        FuzzyPinyinPatchWriter.writeSchemaPatch(userDir, schemaId, fuzzy, findInstalledGramName(), features)
     }
 
     private fun findInstalledGramName(): String? =
@@ -262,7 +307,7 @@ class RimeEngine(context: Context) : RimeBackend {
 
         val currentId = RimeNative.nativeGetCurrentSchema(sid).orEmpty().ifBlank { preferredSchemaId }
         activeSchemaId = currentId
-        applyCommentOptionsForSchema(sid, currentId)
+        applySessionOptionsForSchema(sid, currentId)
         val schemas = runCatching {
             json.decodeFromString<List<RimeSchemaInfo>>(RimeNative.nativeGetSchemaListJson())
         }.getOrDefault(emptyList())
@@ -273,7 +318,7 @@ class RimeEngine(context: Context) : RimeBackend {
         _status.value = RimeEngineStatus.Ready(currentId, schemaName)
     }
 
-    private fun applyCommentOptionsForSchema(sid: Long, schemaId: String) {
+    private fun applySessionOptionsForSchema(sid: Long, schemaId: String) {
         when {
             schemaId == "wanxiang_lite" -> {
                 RimeNative.nativeSetOption(sid, "comment_off", false)
@@ -284,6 +329,29 @@ class RimeEngine(context: Context) : RimeBackend {
                 RimeNative.nativeSetOption(sid, "comment_off", false)
                 RimeNative.nativeSetOption(sid, "toneless_hint", false)
                 RimeNative.nativeSetOption(sid, "tone_hint", true)
+            }
+        }
+
+        // Candidate Emoji suggestions (wanxiang/rime_ice/rime_frost use "emoji", oh-my-rime uses "emoji_suggestion").
+        RimeNative.nativeSetOption(sid, "emoji", currentFeatures.emojiSuggestion)
+        RimeNative.nativeSetOption(sid, "emoji_suggestion", currentFeatures.emojiSuggestion)
+
+        // Mutually exclusive Wanxiang context prediction switch group.
+        when (currentFeatures.contextPredictMode) {
+            ContextPredictMode.OFF -> {
+                RimeNative.nativeSetOption(sid, "user_predict_reorder", false)
+                RimeNative.nativeSetOption(sid, "user_predict_post", false)
+                RimeNative.nativeSetOption(sid, "user_predict_off", true)
+            }
+            ContextPredictMode.REORDER -> {
+                RimeNative.nativeSetOption(sid, "user_predict_off", false)
+                RimeNative.nativeSetOption(sid, "user_predict_post", false)
+                RimeNative.nativeSetOption(sid, "user_predict_reorder", true)
+            }
+            ContextPredictMode.POST -> {
+                RimeNative.nativeSetOption(sid, "user_predict_off", false)
+                RimeNative.nativeSetOption(sid, "user_predict_reorder", false)
+                RimeNative.nativeSetOption(sid, "user_predict_post", true)
             }
         }
     }

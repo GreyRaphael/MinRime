@@ -70,6 +70,7 @@ fun KeyboardRoot(
                 uiState.panel == ActivePanel.QWERTY -> {
                     QwertyKeyboardHost(
                         heightDp = settings.keyboardHeightDp,
+                        swipeBackspaceClearEnabled = settings.swipeBackspaceClearEnabled,
                         controller = controller,
                         container = container,
                         scope = scope,
@@ -193,6 +194,7 @@ fun KeyboardRoot(
 @Composable
 private fun QwertyKeyboardHost(
     heightDp: Int,
+    swipeBackspaceClearEnabled: Boolean,
     controller: ImeController,
     container: AppContainer,
     scope: CoroutineScope,
@@ -229,6 +231,10 @@ private fun QwertyKeyboardHost(
                 scope.launch { controller.onBackspace() }
             }
 
+            override fun onClearComposing() {
+                scope.launch { controller.onClearComposing() }
+            }
+
             override fun onOpenNumber() {
                 scope.launch { controller.openPanel(ActivePanel.NUMBER) }
             }
@@ -259,12 +265,12 @@ private fun QwertyKeyboardHost(
         factory = { ctx ->
             QwertyKeyboardView(ctx).apply {
                 this.callbacks = callbacks
-                updateState(uiState.lang, uiState.shift, uiState.enterAction)
+                updateState(uiState.lang, uiState.shift, uiState.enterAction, swipeBackspaceClearEnabled)
             }
         },
         update = { view ->
             view.callbacks = callbacks
-            view.updateState(uiState.lang, uiState.shift, uiState.enterAction)
+            view.updateState(uiState.lang, uiState.shift, uiState.enterAction, swipeBackspaceClearEnabled)
         },
         modifier = Modifier
             .fillMaxWidth()

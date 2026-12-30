@@ -85,7 +85,7 @@ class MinRimeService :
 
         serviceScope.launch {
             val prefs = container.prefs.settingsFlow.first()
-            container.rimeEngine.initialize(prefs.activeSchemaId, prefs.fuzzyPinyin)
+            container.rimeEngine.initialize(prefs.activeSchemaId, prefs.fuzzyPinyin, prefs.rimeFeatures)
         }
     }
 

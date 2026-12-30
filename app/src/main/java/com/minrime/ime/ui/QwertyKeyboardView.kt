@@ -32,6 +32,7 @@ class QwertyKeyboardView(context: Context) : View(context) {
         fun onShiftTap()
         fun onShiftLongPress()
         fun onBackspace()
+        fun onClearComposing()
         fun onOpenNumber()
         fun onOpenSymbol()
         fun onSpace()
@@ -69,6 +70,7 @@ class QwertyKeyboardView(context: Context) : View(context) {
         var isSwipingUp: Boolean = false,
         var isSpaceSliding: Boolean = false,
         var lastSlideX: Float = downX,
+        var backspaceSwipeCleared: Boolean = false,
     )
 
     var callbacks: Callbacks? = null
@@ -76,6 +78,7 @@ class QwertyKeyboardView(context: Context) : View(context) {
     private var lang: InputLang = InputLang.PINYIN
     private var shift: ShiftState = ShiftState.OFF
     private var enterAction: EnterAction = EnterAction.DEFAULT
+    private var swipeBackspaceClearEnabled: Boolean = false
 
     private val density = resources.displayMetrics.density
     private val keyRadius = 7.5f * density
@@ -85,6 +88,7 @@ class QwertyKeyboardView(context: Context) : View(context) {
     private val padTop = 6f * density
     private val padBottom = 6f * density
     private val swipeUpThresholdPx = 22f * density
+    private val backspaceSwipeClearPx = 30f * density
 
     // Responsive Space cursor gliding: short deadzone + sensitive 7.5dp per character step.
     private val spaceSlideStartPx = 8f * density
@@ -218,11 +222,23 @@ class QwertyKeyboardView(context: Context) : View(context) {
 
     private val tempRect = RectF()
 
-    fun updateState(lang: InputLang, shift: ShiftState, enterAction: EnterAction) {
-        if (this.lang == lang && this.shift == shift && this.enterAction == enterAction) return
+    fun updateState(
+        lang: InputLang,
+        shift: ShiftState,
+        enterAction: EnterAction,
+        swipeBackspaceClearEnabled: Boolean = false,
+    ) {
+        if (this.lang == lang &&
+            this.shift == shift &&
+            this.enterAction == enterAction &&
+            this.swipeBackspaceClearEnabled == swipeBackspaceClearEnabled
+        ) {
+            return
+        }
         this.lang = lang
         this.shift = shift
         this.enterAction = enterAction
+        this.swipeBackspaceClearEnabled = swipeBackspaceClearEnabled
         invalidate()
     }
 
@@ -499,6 +515,15 @@ class QwertyKeyboardView(context: Context) : View(context) {
                                 pointer.lastSlideX += steps * spaceSlideStepPx
                                 needsRedraw = true
                             }
+                        }
+                    } else if (pointer.key.kind == KeyKind.BACKSPACE && swipeBackspaceClearEnabled && !pointer.backspaceSwipeCleared) {
+                        val dx = x - pointer.downX
+                        val dy = y - pointer.downY
+                        if (dx <= -backspaceSwipeClearPx && abs(dx) > abs(dy) * 1.3f) {
+                            pointer.backspaceSwipeCleared = true
+                            stopBackspaceRepeat()
+                            callbacks?.onClearComposing()
+                            needsRedraw = true
                         }
                     } else if (pointer.key.kind == KeyKind.LETTER && pointer.key.swipeUp != null) {
                         val dy = y - pointer.downY

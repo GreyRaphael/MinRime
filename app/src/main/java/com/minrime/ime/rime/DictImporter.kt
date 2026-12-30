@@ -47,6 +47,7 @@ object DictImporter {
         inputStream: InputStream,
         userDir: File,
         fuzzy: FuzzyPinyinConfig = FuzzyPinyinConfig(),
+        features: RimeFeatureOptions = RimeFeatureOptions(),
     ): DictImportResult {
         userDir.mkdirs()
 
@@ -101,7 +102,7 @@ object DictImporter {
                 ?.nameWithoutExtension
 
             writeDefaultCustomYaml(userDir, schemaId)
-            FuzzyPinyinPatchWriter.writeSchemaPatch(userDir, schemaId, fuzzy, existingGram)
+            FuzzyPinyinPatchWriter.writeSchemaPatch(userDir, schemaId, fuzzy, existingGram, features)
             DictPruner.pruneUnusedSchemasAndDicts(userDir, schemaId)
 
             return DictImportResult(
