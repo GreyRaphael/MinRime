@@ -323,6 +323,9 @@ class RimeEngine(context: Context) : RimeBackend {
             json.decodeFromString<List<RimeSchemaInfo>>(RimeNative.nativeGetSchemaListJson())
         }.getOrDefault(emptyList())
         val schemaName = schemas.firstOrNull { it.id == currentId }?.name ?: currentId
+        runCatching {
+            DictPruner.cleanupCompiledDictSources(userDir, currentId)
+        }
         _status.value = RimeEngineStatus.Ready(currentId, schemaName)
     }
 

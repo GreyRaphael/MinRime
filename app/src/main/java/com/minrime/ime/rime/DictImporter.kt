@@ -71,8 +71,10 @@ object DictImporter {
                         throw SecurityException("Invalid ZIP entry path: $rawName")
                     }
                     if (entry.isDirectory) {
-                        outFile.mkdirs()
-                    } else {
+                        if (!DictPruner.shouldSkipZipEntry(rawName)) {
+                            outFile.mkdirs()
+                        }
+                    } else if (!DictPruner.shouldSkipZipEntry(rawName)) {
                         outFile.parentFile?.mkdirs()
                         outFile.outputStream().use { out -> zis.copyTo(out) }
                         count++
@@ -100,6 +102,7 @@ object DictImporter {
 
             writeDefaultCustomYaml(userDir, schemaId)
             FuzzyPinyinPatchWriter.writeSchemaPatch(userDir, schemaId, fuzzy, existingGram)
+            DictPruner.pruneUnusedSchemasAndDicts(userDir, schemaId)
 
             return DictImportResult(
                 schemaId = schemaId,
