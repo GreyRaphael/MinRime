@@ -447,7 +447,7 @@ object DictPruner {
         return primary to packs
     }
 
-    internal fun collectTransitiveDictFiles(userDir: File, rootDictNames: Set<String>): Set<String> {
+    internal fun collectTransitiveDictFiles(userDir: File, rootDictNames: Collection<String>): Set<String> {
         val visitedPaths = LinkedHashSet<String>()
         val queue = ArrayDeque<String>()
 
