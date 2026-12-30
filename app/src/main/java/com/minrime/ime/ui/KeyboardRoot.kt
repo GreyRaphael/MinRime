@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.minrime.ime.core.ActivePanel
 import com.minrime.ime.core.ImeController
+import com.minrime.ime.core.ImeUiState
 import com.minrime.ime.data.AppContainer
 import com.minrime.ime.data.MinRimeSettings
 import kotlinx.coroutines.CoroutineScope
@@ -29,6 +30,8 @@ fun KeyboardRoot(
 ) {
     val uiState by controller.state.collectAsState()
     val settings by container.prefs.settingsFlow.collectAsState(initial = MinRimeSettings())
+    val phrases by container.phrases.phrases.collectAsState()
+    val clipboardItems by container.clipboard.history.collectAsState()
 
     MinRimeTheme {
         Column(
@@ -68,8 +71,73 @@ fun KeyboardRoot(
                     )
                 }
 
+                uiState.panel == ActivePanel.NUMBER -> {
+                    NumberPanel(
+                        heightDp = settings.keyboardHeightDp,
+                        enterAction = uiState.enterAction,
+                        onCommit = { text -> controller.onDirectCommit(text) },
+                        onBackspace = { scope.launch { controller.onBackspace() } },
+                        onSpace = { scope.launch { controller.onSpace() } },
+                        onEnter = { scope.launch { controller.onEnter() } },
+                        onBack = { controller.backToQwerty() },
+                    )
+                }
+
+                uiState.panel == ActivePanel.SYMBOL -> {
+                    SymbolPanel(
+                        heightDp = settings.keyboardHeightDp,
+                        locked = uiState.symbolLocked,
+                        onSelectSymbol = { sym -> controller.onSymbolSelected(sym) },
+                        onToggleLock = { controller.toggleSymbolLock() },
+                        onBack = { controller.backToQwerty() },
+                    )
+                }
+
+                uiState.panel == ActivePanel.CURSOR -> {
+                    CursorControlPanel(
+                        heightDp = settings.keyboardHeightDp,
+                        isSelecting = uiState.isSelecting,
+                        onCursorKey = { key -> controller.onCursorKey(key) },
+                    )
+                }
+
+                uiState.panel == ActivePanel.PHRASE -> {
+                    PhrasePanel(
+                        heightDp = settings.keyboardHeightDp,
+                        phrases = phrases,
+                        onSelectPhrase = { phrase -> controller.onDirectCommit(phrase) },
+                        onDeletePhrase = { idx -> container.phrases.deleteAt(idx) },
+                        onOpenAddPhrase = { controller.onOpenFullSettings() },
+                        onBack = { controller.backToQwerty() },
+                    )
+                }
+
+                uiState.panel == ActivePanel.CLIPBOARD -> {
+                    ClipboardPanel(
+                        heightDp = settings.keyboardHeightDp,
+                        items = clipboardItems,
+                        onSelectItem = { text -> controller.onDirectCommit(text) },
+                        onDeleteItem = { idx -> container.clipboard.deleteAt(idx) },
+                        onClearAll = { container.clipboard.clearAll() },
+                        onBack = { controller.backToQwerty() },
+                    )
+                }
+
+                uiState.panel == ActivePanel.EMOJI -> {
+                    EmojiPanel(
+                        heightDp = settings.keyboardHeightDp,
+                        recentEmojis = settings.recentEmojis,
+                        onSelectEmoji = { emoji ->
+                            controller.onDirectCommit(emoji)
+                            scope.launch { container.prefs.recordRecentEmoji(emoji) }
+                        },
+                        onBackspace = { scope.launch { controller.onBackspace() } },
+                        onBack = { controller.backToQwerty() },
+                    )
+                }
+
                 else -> {
-                    // Panels implemented in Batches 5 and 6
+                    // QuickSettingsPanel implemented in Batch 6
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -77,10 +145,7 @@ fun KeyboardRoot(
                             .background(MinRimeColors.BgKeyboard),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            text = uiState.panel.name,
-                            color = MinRimeColors.TextSecondary,
-                        )
+                        Text(text = "Settings", color = MinRimeColors.TextSecondary)
                     }
                 }
             }
@@ -93,7 +158,7 @@ private fun QwertyKeyboardHost(
     heightDp: Int,
     controller: ImeController,
     scope: CoroutineScope,
-    uiState: com.minrime.ime.core.ImeUiState,
+    uiState: ImeUiState,
 ) {
     val callbacks = remember(controller, scope) {
         object : QwertyKeyboardView.Callbacks {
