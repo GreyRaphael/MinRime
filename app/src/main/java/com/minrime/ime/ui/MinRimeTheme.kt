@@ -7,20 +7,30 @@ import androidx.compose.ui.graphics.Color
 
 object MinRimeColors {
     val BgKeyboard = Color(0xFF121316)
-    val BgToolbar = Color(0xFF17191E)
-    val BgPanelCard = Color(0xFF1D2027)
-    val KeySurface = Color(0xFF262A32)
-    val KeySurfacePressed = Color(0xFF393F4C)
-    val KeyFuncSurface = Color(0xFF1E2128)
-    val KeyAccentSurface = Color(0xFF2B4366)
-    val KeyAccentPressed = Color(0xFF395884)
+    val BgToolbar = Color(0xFF171A20)
+    val BgPanelCard = Color(0xFF1D2129)
+    val KeySurface = Color(0xFF272B34)
+    val KeySurfacePressed = Color(0xFF3B4250)
+    val KeyFuncSurface = Color(0xFF1F232B)
+    val KeyAccentSurface = Color(0xFF2B466D)
+    val KeyAccentPressed = Color(0xFF395C8E)
+
+    // High-contrast dark-mode toggle & active states
+    val ToggleActiveBg = Color(0xFF2563EB)
+    val ToggleActiveBorder = Color(0xFF93C5FD)
+    val ToolbarPillIdle = Color(0xFF222630)
+    val IconIdle = Color(0xFFD4DAE6)
+    val SwitchOffTrack = Color(0xFF232732)
+    val SwitchOffBorder = Color(0xFF5A6478)
+    val SwitchOffThumb = Color(0xFFB0B9C9)
+
     val Accent = Color(0xFF8AB4F8)
-    val AccentMuted = Color(0xFF233247)
-    val TextPrimary = Color(0xFFECEEF2)
-    val TextSecondary = Color(0xFF8F96A4)
-    val Divider = Color(0xFF252932)
-    val DangerBg = Color(0xFF472427)
-    val DangerText = Color(0xFFF28B82)
+    val AccentMuted = Color(0xFF243B5E)
+    val TextPrimary = Color(0xFFF0F2F6)
+    val TextSecondary = Color(0xFF98A0AE)
+    val Divider = Color(0xFF262B35)
+    val DangerBg = Color(0xFF4C2327)
+    val DangerText = Color(0xFFF5938B)
 }
 
 private val MinRimeDarkScheme = darkColorScheme(

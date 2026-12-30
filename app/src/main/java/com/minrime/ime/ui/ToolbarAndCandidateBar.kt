@@ -1,7 +1,9 @@
 package com.minrime.ime.ui
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -11,7 +13,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -23,15 +24,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Backspace
-import androidx.compose.material.icons.rounded.ContentPaste
-import androidx.compose.material.icons.rounded.FormatQuote
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.OpenWith
-import androidx.compose.material.icons.rounded.SentimentSatisfied
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -39,7 +31,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -83,7 +76,7 @@ fun ToolbarAndCandidateBar(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(44.dp),
+                .height(46.dp),
             contentAlignment = Alignment.Center,
         ) {
             when {
@@ -127,43 +120,44 @@ private fun IdleToolbar(
 ) {
     Row(
         modifier = Modifier
-            .fillMaxSize()
+            .fillMaxWidth()
+            .height(46.dp)
             .padding(horizontal = 6.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ToolbarIconButton(
-            icon = Icons.Rounded.Settings,
+            iconRes = R.drawable.ic_settings,
             contentDescription = stringResource(R.string.cd_settings),
             active = activePanel == ActivePanel.SETTINGS,
             onClick = { onOpenPanel(ActivePanel.SETTINGS) },
         )
         ToolbarIconButton(
-            icon = Icons.Rounded.FormatQuote,
+            iconRes = R.drawable.ic_phrases,
             contentDescription = stringResource(R.string.cd_phrases),
             active = activePanel == ActivePanel.PHRASE,
             onClick = { onOpenPanel(ActivePanel.PHRASE) },
         )
         ToolbarIconButton(
-            icon = Icons.Rounded.SentimentSatisfied,
+            iconRes = R.drawable.ic_emoji,
             contentDescription = stringResource(R.string.cd_emoji),
             active = activePanel == ActivePanel.EMOJI,
             onClick = { onOpenPanel(ActivePanel.EMOJI) },
         )
         ToolbarIconButton(
-            icon = Icons.Rounded.OpenWith,
+            iconRes = R.drawable.ic_cursor,
             contentDescription = stringResource(R.string.cd_cursor),
             active = activePanel == ActivePanel.CURSOR,
             onClick = { onOpenPanel(ActivePanel.CURSOR) },
         )
         ToolbarIconButton(
-            icon = Icons.Rounded.ContentPaste,
+            iconRes = R.drawable.ic_clipboard,
             contentDescription = stringResource(R.string.cd_clipboard),
             active = activePanel == ActivePanel.CLIPBOARD,
             onClick = { onOpenPanel(ActivePanel.CLIPBOARD) },
         )
         ToolbarIconButton(
-            icon = Icons.Rounded.KeyboardArrowDown,
+            iconRes = R.drawable.ic_chevron_down,
             contentDescription = stringResource(R.string.cd_hide_keyboard),
             active = false,
             onClick = onHideKeyboard,
@@ -173,23 +167,31 @@ private fun IdleToolbar(
 
 @Composable
 private fun ToolbarIconButton(
-    icon: ImageVector,
+    @DrawableRes iconRes: Int,
     contentDescription: String,
     active: Boolean,
     onClick: () -> Unit,
 ) {
+    val shape = RoundedCornerShape(10.dp)
     Box(
         modifier = Modifier
             .size(width = 48.dp, height = 34.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (active) MinRimeColors.AccentMuted else MinRimeColors.BgToolbar)
+            .clip(shape)
+            .background(if (active) MinRimeColors.ToggleActiveBg else MinRimeColors.ToolbarPillIdle)
+            .then(
+                if (active) {
+                    Modifier.border(1.dp, MinRimeColors.ToggleActiveBorder, shape)
+                } else {
+                    Modifier
+                },
+            )
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = icon,
+            painter = painterResource(iconRes),
             contentDescription = contentDescription,
-            tint = if (active) MinRimeColors.Accent else MinRimeColors.TextSecondary,
+            tint = if (active) Color.White else MinRimeColors.IconIdle,
             modifier = Modifier.size(21.dp),
         )
     }
@@ -205,7 +207,9 @@ private fun CandidateStrip(
     onToggleExpand: () -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(46.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         LazyRow(
@@ -246,11 +250,13 @@ private fun CandidateStrip(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                painter = painterResource(
+                    if (expanded) R.drawable.ic_chevron_up else R.drawable.ic_chevron_down,
+                ),
                 contentDescription = stringResource(
                     if (expanded) R.string.cd_collapse_candidates else R.string.cd_expand_candidates,
                 ),
-                tint = MinRimeColors.TextSecondary,
+                tint = MinRimeColors.IconIdle,
                 modifier = Modifier.size(22.dp),
             )
         }
@@ -265,7 +271,8 @@ private fun DeleteCandidateConfirmBar(
 ) {
     Row(
         modifier = Modifier
-            .fillMaxSize()
+            .fillMaxWidth()
+            .height(46.dp)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -367,9 +374,9 @@ fun ExpandedCandidatesPanel(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.Backspace,
+                    painter = painterResource(R.drawable.ic_backspace),
                     contentDescription = stringResource(R.string.cd_delete),
-                    tint = MinRimeColors.TextPrimary,
+                    tint = MinRimeColors.IconIdle,
                     modifier = Modifier.size(20.dp),
                 )
             }
@@ -383,9 +390,9 @@ fun ExpandedCandidatesPanel(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.KeyboardArrowUp,
+                    painter = painterResource(R.drawable.ic_chevron_up),
                     contentDescription = stringResource(R.string.cd_collapse_candidates),
-                    tint = MinRimeColors.TextPrimary,
+                    tint = MinRimeColors.IconIdle,
                     modifier = Modifier.size(22.dp),
                 )
             }

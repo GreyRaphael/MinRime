@@ -23,8 +23,8 @@ data class MinRimeSettings(
 ) {
     companion object {
         const val MIN_KEYBOARD_HEIGHT_DP = 220
-        const val MAX_KEYBOARD_HEIGHT_DP = 360
-        const val DEFAULT_KEYBOARD_HEIGHT_DP = 264
+        const val MAX_KEYBOARD_HEIGHT_DP = 380
+        const val DEFAULT_KEYBOARD_HEIGHT_DP = 290
     }
 }
 

@@ -2,6 +2,7 @@ package com.minrime.ime.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
@@ -9,6 +10,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.minrime.ime.core.ActivePanel
@@ -17,6 +19,7 @@ import com.minrime.ime.core.ImeUiState
 import com.minrime.ime.data.AppContainer
 import com.minrime.ime.data.MinRimeSettings
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 @Composable
@@ -24,12 +27,15 @@ fun KeyboardRoot(
     controller: ImeController,
     container: AppContainer,
     scope: CoroutineScope,
+    bottomInsetPxFlow: StateFlow<Int>,
 ) {
     val uiState by controller.state.collectAsState()
     val settings by container.prefs.settingsFlow.collectAsState(initial = MinRimeSettings())
     val phrases by container.phrases.phrases.collectAsState()
     val clipboardItems by container.clipboard.history.collectAsState()
     val rimeStatus by container.rimeEngine.status.collectAsState()
+    val bottomInsetPx by bottomInsetPxFlow.collectAsState()
+    val bottomInsetDp = with(LocalDensity.current) { bottomInsetPx.toDp() }
 
     MinRimeTheme {
         Column(
@@ -159,6 +165,15 @@ fun KeyboardRoot(
                         onBack = { controller.backToQwerty() },
                     )
                 }
+            }
+
+            if (bottomInsetDp > 0.dp) {
+                Spacer(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(bottomInsetDp)
+                        .background(MinRimeColors.BgKeyboard),
+                )
             }
         }
     }

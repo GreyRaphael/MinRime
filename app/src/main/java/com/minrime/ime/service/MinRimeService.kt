@@ -32,6 +32,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -48,10 +49,12 @@ class MinRimeService :
     private val lifecycleRegistry = LifecycleRegistry(this)
     private val savedStateController = SavedStateRegistryController.create(this)
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val bottomInsetPx = MutableStateFlow(0)
 
     private lateinit var container: AppContainer
     private lateinit var controller: ImeController
     private var clipboardManager: ClipboardManager? = null
+    private var rootViewRef: View? = null
 
     private val clipListener = ClipboardManager.OnPrimaryClipChangedListener {
         captureCurrentClipboard()
@@ -64,7 +67,9 @@ class MinRimeService :
         super.onCreate()
         savedStateController.performAttach()
         savedStateController.performRestore(null)
-        lifecycleRegistry.currentState = Lifecycle.State.CREATED
+        attachWindowTreeOwners()
+        // Move immediately to STARTED so Compose WindowRecomposer frame clock is active on first frame.
+        lifecycleRegistry.currentState = Lifecycle.State.STARTED
 
         container = (application as MinRimeApplication).container
         controller = ImeController(container.rimeEngine, this)
@@ -79,33 +84,39 @@ class MinRimeService :
     }
 
     override fun onCreateInputView(): View {
-        window?.window?.decorView?.let { decor ->
-            decor.setViewTreeLifecycleOwner(this)
-            decor.setViewTreeSavedStateRegistryOwner(this)
-        }
+        attachWindowTreeOwners()
 
         val root = FrameLayout(this).apply {
+            isForceDarkAllowed = false
             setBackgroundColor(0xFF121316.toInt())
             setViewTreeLifecycleOwner(this@MinRimeService)
             setViewTreeSavedStateRegistryOwner(this@MinRimeService)
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+            )
         }
+
         val composeView = ComposeView(this).apply {
+            isForceDarkAllowed = false
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
                 KeyboardRoot(
                     controller = controller,
                     container = container,
                     scope = serviceScope,
+                    bottomInsetPxFlow = bottomInsetPx,
                 )
             }
         }
 
-        // Android 16 native WindowInsets for gesture/navigation bar bottom inset.
         root.setOnApplyWindowInsetsListener { view, insets ->
-            val navBottom = insets.getInsets(WindowInsets.Type.navigationBars()).bottom
-            view.setPadding(0, 0, 0, navBottom)
-            insets
+            val nav = insets.getInsets(WindowInsets.Type.navigationBars()).bottom
+            val gesture = insets.getInsets(WindowInsets.Type.mandatorySystemGestures()).bottom
+            bottomInsetPx.value = maxOf(nav, gesture)
+            view.onApplyWindowInsets(insets)
         }
+
         root.addView(
             composeView,
             FrameLayout.LayoutParams(
@@ -113,12 +124,20 @@ class MinRimeService :
                 FrameLayout.LayoutParams.WRAP_CONTENT,
             ),
         )
+        rootViewRef = root
         return root
+    }
+
+    override fun onWindowShown() {
+        super.onWindowShown()
+        lifecycleRegistry.currentState = Lifecycle.State.RESUMED
+        rootViewRef?.requestApplyInsets()
     }
 
     override fun onStartInputView(editorInfo: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(editorInfo, restarting)
         lifecycleRegistry.currentState = Lifecycle.State.RESUMED
+        rootViewRef?.requestApplyInsets()
         captureCurrentClipboard()
 
         val info = editorInfo ?: return
@@ -132,7 +151,15 @@ class MinRimeService :
         serviceScope.launch {
             controller.onFinishInput()
         }
-        lifecycleRegistry.currentState = Lifecycle.State.CREATED
+        // Keep lifecycle at STARTED (not CREATED) so Compose stays warm across IME hide/show cycles.
+        lifecycleRegistry.currentState = Lifecycle.State.STARTED
+    }
+
+    override fun onWindowHidden() {
+        super.onWindowHidden()
+        if (lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            lifecycleRegistry.currentState = Lifecycle.State.STARTED
+        }
     }
 
     override fun onDestroy() {
@@ -140,6 +167,13 @@ class MinRimeService :
         lifecycleRegistry.currentState = Lifecycle.State.DESTROYED
         serviceScope.cancel()
         super.onDestroy()
+    }
+
+    private fun attachWindowTreeOwners() {
+        window?.window?.decorView?.let { decor ->
+            decor.setViewTreeLifecycleOwner(this)
+            decor.setViewTreeSavedStateRegistryOwner(this)
+        }
     }
 
     // --- ImeActionSink implementation ---
