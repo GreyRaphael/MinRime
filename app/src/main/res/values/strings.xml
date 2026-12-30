@@ -33,7 +33,7 @@
     <string name="key_enter_done">Done</string>
 
     <!-- 3x5 Cursor Control -->
-    <string name="cursor_select_all">Select All</string>
+    <string name="cursor_select_all">SelectAll</string>
     <string name="cursor_select">Select</string>
     <string name="cursor_home">Home</string>
     <string name="cursor_end">End</string>

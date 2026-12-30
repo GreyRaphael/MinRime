@@ -20,9 +20,9 @@ import com.minrime.ime.core.CursorKey
 
 /**
  * 3x5 Cursor & Edit Control Panel (15 keys) with Select dead-center inside the arrow cross:
- * Row 1: Select All | Home  |    ↑    |  End  | Backspace
- * Row 2: Cut        |   ←   | Select  |   →   | Del
- * Row 3: Copy       | Paste |    ↓    |  Tab  | Back
+ * Row 1: Tab  | Home  |    ↑    |   End     | Backspace
+ * Row 2: Cut  |   ←   | Select  |    →      | Del
+ * Row 3: Copy | Paste |    ↓    | SelectAll | Back
  */
 @Composable
 fun CursorControlPanel(
@@ -40,7 +40,7 @@ fun CursorControlPanel(
             .padding(6.dp),
         verticalArrangement = Arrangement.spacedBy(gap),
     ) {
-        // Row 1: Select All | Home | ↑ | End | Backspace
+        // Row 1: Tab | Home | ↑ | End | Backspace
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -48,11 +48,11 @@ fun CursorControlPanel(
             horizontalArrangement = Arrangement.spacedBy(gap),
         ) {
             PanelKeyButton(
-                text = stringResource(R.string.cursor_select_all),
+                text = stringResource(R.string.cursor_tab),
                 containerColor = MinRimeColors.KeyFuncSurface,
-                fontSize = 12.5.sp,
+                fontSize = 13.sp,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
-                onClick = { onCursorKey(CursorKey.SELECT_ALL) },
+                onClick = { onCursorKey(CursorKey.TAB) },
             )
             PanelKeyButton(
                 text = stringResource(R.string.cursor_home),
@@ -132,7 +132,7 @@ fun CursorControlPanel(
             )
         }
 
-        // Row 3: Copy | Paste | ↓ | Tab | Back
+        // Row 3: Copy | Paste | ↓ | SelectAll | Back
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -161,11 +161,11 @@ fun CursorControlPanel(
                 onTrigger = { onCursorKey(CursorKey.DOWN) },
             )
             PanelKeyButton(
-                text = stringResource(R.string.cursor_tab),
+                text = stringResource(R.string.cursor_select_all),
                 containerColor = MinRimeColors.KeyFuncSurface,
-                fontSize = 13.sp,
+                fontSize = 12.5.sp,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
-                onClick = { onCursorKey(CursorKey.TAB) },
+                onClick = { onCursorKey(CursorKey.SELECT_ALL) },
             )
             PanelKeyButton(
                 text = stringResource(R.string.cursor_back),
