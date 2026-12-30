@@ -1,0 +1,222 @@
+package com.minrime.ime
+
+import android.text.InputType
+import android.view.KeyEvent
+import android.view.inputmethod.EditorInfo
+import com.minrime.ime.core.ActivePanel
+import com.minrime.ime.core.CursorKey
+import com.minrime.ime.core.EnterAction
+import com.minrime.ime.core.ImeActionSink
+import com.minrime.ime.core.ImeController
+import com.minrime.ime.core.InputLang
+import com.minrime.ime.core.ShiftState
+import com.minrime.ime.rime.RimeBackend
+import com.minrime.ime.rime.RimeCandidate
+import com.minrime.ime.rime.RimeContext
+import com.minrime.ime.rime.RimeKeyResult
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ImeControllerTest {
+
+    private class FakeSink : ImeActionSink {
+        val committed = mutableListOf<String>()
+        val composing = mutableListOf<String>()
+        val keyEvents = mutableListOf<Pair<Int, Int>>()
+        val menuActions = mutableListOf<Int>()
+        var backwardDeletes = 0
+        var forwardDeletes = 0
+        var enterActions = mutableListOf<EnterAction>()
+        var hiddenCount = 0
+
+        override fun commitText(text: String) { committed += text }
+        override fun setComposingText(text: String) { composing += text }
+        override fun finishComposingText() {}
+        override fun deleteBackward() { backwardDeletes++ }
+        override fun deleteForward() { forwardDeletes++ }
+        override fun sendKeyEvent(keyCode: Int, metaState: Int) { keyEvents += keyCode to metaState }
+        override fun performContextMenuAction(actionId: Int): Boolean {
+            menuActions += actionId
+            return true
+        }
+        override fun performEnterAction(action: EnterAction) { enterActions += action }
+        override fun hideKeyboard() { hiddenCount++ }
+        override fun showInputMethodPicker() {}
+        override fun openSettingsActivity() {}
+    }
+
+    private class FakeRime : RimeBackend {
+        override var isReady: Boolean = true
+        var buffer = StringBuilder()
+        var asciiMode = false
+        val deletedIndices = mutableListOf<Int>()
+
+        override suspend fun processKey(keycode: Int, mask: Int): RimeKeyResult {
+            if (keycode == 0xff08) {
+                if (buffer.isNotEmpty()) buffer.deleteCharAt(buffer.length - 1)
+                return RimeKeyResult(handled = true, context = currentContext())
+            }
+            buffer.append(keycode.toChar())
+            return RimeKeyResult(handled = true, context = currentContext())
+        }
+
+        override suspend fun selectCandidate(index: Int): RimeKeyResult {
+            val chosen = if (buffer.toString() == "nihao" && index == 0) "你好" else buffer.toString()
+            buffer.clear()
+            return RimeKeyResult(handled = true, commitText = chosen, context = RimeContext())
+        }
+
+        override suspend fun deleteCandidate(index: Int): RimeContext {
+            deletedIndices += index
+            return currentContext()
+        }
+
+        override suspend fun clearComposition(): RimeContext {
+            buffer.clear()
+            return RimeContext()
+        }
+
+        override suspend fun setAsciiMode(ascii: Boolean) {
+            asciiMode = ascii
+        }
+
+        override suspend fun flushUserData() {
+            buffer.clear()
+        }
+
+        private fun currentContext(): RimeContext {
+            if (buffer.isEmpty()) return RimeContext()
+            val text = buffer.toString()
+            val cands = if (text == "nihao") {
+                listOf(RimeCandidate("你好"), RimeCandidate("拟好"))
+            } else {
+                listOf(RimeCandidate(text))
+            }
+            return RimeContext(composing = true, preedit = text, candidates = cands)
+        }
+    }
+
+    @Test
+    fun pinyinCompositionAndSpaceCommitsTopCandidate() = runTest {
+        val rime = FakeRime()
+        val sink = FakeSink()
+        val ctrl = ImeController(rime, sink)
+
+        "nihao".forEach { ctrl.onPrimaryLetter(it) }
+        assertTrue(ctrl.state.value.composing)
+        assertEquals("nihao", ctrl.state.value.preedit)
+        assertEquals("你好", ctrl.state.value.candidates.first().text)
+
+        ctrl.onSpace()
+        assertFalse(ctrl.state.value.composing)
+        assertEquals(listOf("你好"), sink.committed)
+    }
+
+    @Test
+    fun swipeUpAndMainPunctuationAlwaysOutputHalfWidth() = runTest {
+        val rime = FakeRime()
+        val sink = FakeSink()
+        val ctrl = ImeController(rime, sink)
+
+        "nihao".forEach { ctrl.onPrimaryLetter(it) }
+        ctrl.onSwipeUpChar("1")
+        ctrl.onMainPunctuation(',')
+        ctrl.onMainPunctuation('.')
+
+        assertEquals(listOf("你好", "1", ",", "."), sink.committed)
+    }
+
+    @Test
+    fun spaceSlideMovesCursorHorizontallyWhenNotComposing() = runTest {
+        val rime = FakeRime()
+        val sink = FakeSink()
+        val ctrl = ImeController(rime, sink)
+
+        ctrl.onSpaceSlide(2)
+        ctrl.onSpaceSlide(-1)
+
+        assertEquals(
+            listOf(
+                KeyEvent.KEYCODE_DPAD_RIGHT to 0,
+                KeyEvent.KEYCODE_DPAD_RIGHT to 0,
+                KeyEvent.KEYCODE_DPAD_LEFT to 0,
+            ),
+            sink.keyEvents,
+        )
+    }
+
+    @Test
+    fun cursorPanelSelectToggleAttachesShiftMeta() = runTest {
+        val rime = FakeRime()
+        val sink = FakeSink()
+        val ctrl = ImeController(rime, sink)
+
+        ctrl.onCursorKey(CursorKey.SELECT)
+        assertTrue(ctrl.state.value.isSelecting)
+
+        ctrl.onCursorKey(CursorKey.RIGHT)
+        ctrl.onCursorKey(CursorKey.END)
+        ctrl.onCursorKey(CursorKey.COPY)
+
+        assertFalse(ctrl.state.value.isSelecting)
+        assertEquals(
+            listOf(
+                KeyEvent.KEYCODE_DPAD_RIGHT to KeyEvent.META_SHIFT_ON,
+                KeyEvent.KEYCODE_MOVE_END to KeyEvent.META_SHIFT_ON,
+            ),
+            sink.keyEvents,
+        )
+        assertEquals(listOf(android.R.id.copy), sink.menuActions)
+    }
+
+    @Test
+    fun symbolLockControlsAutoReturnToQwerty() = runTest {
+        val ctrl = ImeController(FakeRime(), FakeSink())
+        ctrl.openPanel(ActivePanel.SYMBOL)
+        assertEquals(ActivePanel.SYMBOL, ctrl.state.value.panel)
+
+        ctrl.onSymbolSelected("—")
+        assertEquals(ActivePanel.QWERTY, ctrl.state.value.panel)
+
+        ctrl.openPanel(ActivePanel.SYMBOL)
+        ctrl.toggleSymbolLock()
+        ctrl.onSymbolSelected("@")
+        assertEquals(ActivePanel.SYMBOL, ctrl.state.value.panel)
+    }
+
+    @Test
+    fun shiftDoubleTapEnablesCapsLock() = runTest {
+        var now = 1000L
+        val ctrl = ImeController(FakeRime(), FakeSink(), clockMillis = { now })
+
+        ctrl.onShiftTap()
+        assertEquals(ShiftState.ONCE, ctrl.state.value.shift)
+
+        now += 150L
+        ctrl.onShiftTap()
+        assertEquals(ShiftState.CAPS_LOCK, ctrl.state.value.shift)
+
+        now += 500L
+        ctrl.onShiftTap()
+        assertEquals(ShiftState.OFF, ctrl.state.value.shift)
+    }
+
+    @Test
+    fun editorInfoSwitchesPasswordToEnglishAndNumberTo123() = runTest {
+        val ctrl = ImeController(FakeRime(), FakeSink())
+
+        ctrl.onStartInput(
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,
+            EditorInfo.IME_ACTION_DONE,
+        )
+        assertEquals(InputLang.ENGLISH, ctrl.state.value.lang)
+        assertEquals(EnterAction.DONE, ctrl.state.value.enterAction)
+
+        ctrl.onStartInput(InputType.TYPE_CLASS_NUMBER, EditorInfo.IME_ACTION_GO)
+        assertEquals(ActivePanel.NUMBER, ctrl.state.value.panel)
+        assertEquals(EnterAction.GO, ctrl.state.value.enterAction)
+    }
+}

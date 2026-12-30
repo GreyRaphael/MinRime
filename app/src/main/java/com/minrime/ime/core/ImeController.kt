@@ -1,0 +1,355 @@
+package com.minrime.ime.core
+
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
+import com.minrime.ime.rime.RimeBackend
+import com.minrime.ime.rime.RimeContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+/**
+ * Pure Kotlin IME state machine driving 26-key Full Pinyin + English,
+ * swipe-up half-width symbols, Space cursor sliding, candidate operations, and all 7 panels.
+ */
+class ImeController(
+    private val rime: RimeBackend,
+    private val sink: ImeActionSink,
+    private val clockMillis: () -> Long = { System.currentTimeMillis() },
+) {
+    private val cursorHandler = CursorEditHandler(sink)
+
+    private val _state = MutableStateFlow(ImeUiState())
+    val state: StateFlow<ImeUiState> = _state.asStateFlow()
+
+    private var preferredLang: InputLang = InputLang.PINYIN
+    private var lastShiftTapMs: Long = 0L
+
+    suspend fun onStartInput(inputType: Int, imeOptions: Int) {
+        val enterAction = resolveEnterAction(imeOptions)
+        val inputClass = inputType and InputType.TYPE_MASK_CLASS
+        val variation = inputType and InputType.TYPE_MASK_VARIATION
+
+        val forceNumber = inputClass == InputType.TYPE_CLASS_NUMBER ||
+            inputClass == InputType.TYPE_CLASS_PHONE ||
+            inputClass == InputType.TYPE_CLASS_DATETIME
+
+        val forceEnglish = inputClass == InputType.TYPE_CLASS_TEXT && (
+            variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+                variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+                variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD ||
+                variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS ||
+                variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS ||
+                variation == InputType.TYPE_TEXT_VARIATION_URI
+            )
+
+        val targetLang = if (forceEnglish) InputLang.ENGLISH else preferredLang
+        val targetPanel = if (forceNumber) ActivePanel.NUMBER else ActivePanel.QWERTY
+
+        rime.clearComposition()
+        rime.setAsciiMode(targetLang == InputLang.ENGLISH)
+
+        _state.value = ImeUiState(
+            panel = targetPanel,
+            lang = targetLang,
+            shift = ShiftState.OFF,
+            enterAction = enterAction,
+        )
+    }
+
+    suspend fun onFinishInput() {
+        if (_state.value.composing) {
+            sink.finishComposingText()
+        }
+        rime.flushUserData()
+        _state.update {
+            it.copy(
+                composing = false,
+                preedit = "",
+                candidates = emptyList(),
+                candidatesExpanded = false,
+                isSelecting = false,
+                pendingDelete = null,
+            )
+        }
+    }
+
+    suspend fun onPrimaryLetter(letter: Char) {
+        val current = _state.value
+        val uppercase = current.shift != ShiftState.OFF
+        val charToSend = if (uppercase) letter.uppercaseChar() else letter.lowercaseChar()
+
+        val useRime = current.lang == InputLang.PINYIN &&
+            rime.isReady &&
+            current.shift != ShiftState.CAPS_LOCK
+
+        if (useRime) {
+            val result = rime.processKey(charToSend.code)
+            applyRimeResult(result.commitText, result.context)
+            if (!result.handled && result.commitText.isNullOrEmpty() && !result.context.composing) {
+                sink.commitText(charToSend.toString())
+            }
+        } else {
+            sink.commitText(charToSend.toString())
+        }
+
+        if (current.shift == ShiftState.ONCE) {
+            _state.update { it.copy(shift = ShiftState.OFF) }
+        }
+    }
+
+    /**
+     * Swipe-up sub-characters on the 26-key layout are always half-width symbols/digits.
+     */
+    suspend fun onSwipeUpChar(text: String) {
+        commitComposingBeforeDirectText()
+        sink.commitText(text)
+    }
+
+    /**
+     * Bottom-row ',' and '.' default to half-width in both Chinese and English modes.
+     */
+    suspend fun onMainPunctuation(ch: Char) {
+        commitComposingBeforeDirectText()
+        sink.commitText(ch.toString())
+    }
+
+    suspend fun onSpace() {
+        val current = _state.value
+        if (current.composing && current.candidates.isNotEmpty()) {
+            onSelectCandidate(0)
+        } else if (current.composing) {
+            val raw = current.preedit
+            val ctx = rime.clearComposition()
+            if (raw.isNotEmpty()) sink.commitText(raw)
+            applyContext(ctx)
+        } else {
+            sink.commitText(" ")
+        }
+    }
+
+    fun onSpaceSlide(steps: Int) {
+        if (_state.value.composing || steps == 0) return
+        cursorHandler.moveHorizontal(steps)
+    }
+
+    suspend fun onBackspace() {
+        val current = _state.value
+        if (current.composing) {
+            val result = rime.processKey(X11_KEY_BACKSPACE)
+            applyRimeResult(result.commitText, result.context)
+        } else {
+            sink.deleteBackward()
+        }
+    }
+
+    suspend fun onEnter() {
+        val current = _state.value
+        if (current.composing) {
+            val raw = current.preedit
+            val ctx = rime.clearComposition()
+            if (raw.isNotEmpty()) {
+                sink.commitText(raw)
+            } else {
+                sink.finishComposingText()
+            }
+            applyContext(ctx)
+        } else {
+            sink.performEnterAction(current.enterAction)
+        }
+    }
+
+    fun onShiftTap() {
+        val now = clockMillis()
+        val isDoubleTap = (now - lastShiftTapMs) <= DOUBLE_TAP_MS
+        lastShiftTapMs = now
+
+        _state.update { current ->
+            val next = when (current.shift) {
+                ShiftState.OFF -> ShiftState.ONCE
+                ShiftState.ONCE -> if (isDoubleTap) ShiftState.CAPS_LOCK else ShiftState.OFF
+                ShiftState.CAPS_LOCK -> ShiftState.OFF
+            }
+            current.copy(shift = next)
+        }
+    }
+
+    suspend fun onToggleLanguage() {
+        commitRawPreeditIfComposing()
+        val nextLang = if (_state.value.lang == InputLang.PINYIN) {
+            InputLang.ENGLISH
+        } else {
+            InputLang.PINYIN
+        }
+        preferredLang = nextLang
+        rime.setAsciiMode(nextLang == InputLang.ENGLISH)
+        _state.update {
+            it.copy(
+                lang = nextLang,
+                shift = ShiftState.OFF,
+                candidatesExpanded = false,
+            )
+        }
+    }
+
+    suspend fun onSelectCandidate(index: Int) {
+        val result = rime.selectCandidate(index)
+        applyRimeResult(result.commitText, result.context)
+    }
+
+    fun requestDeleteCandidate(index: Int, text: String) {
+        _state.update { it.copy(pendingDelete = PendingCandidateDelete(index, text)) }
+    }
+
+    fun dismissDeleteCandidate() {
+        _state.update { it.copy(pendingDelete = null) }
+    }
+
+    suspend fun confirmDeleteCandidate() {
+        val pending = _state.value.pendingDelete ?: return
+        _state.update { it.copy(pendingDelete = null) }
+        val ctx = rime.deleteCandidate(pending.index)
+        applyContext(ctx)
+    }
+
+    fun toggleExpandCandidates() {
+        _state.update { it.copy(candidatesExpanded = !it.candidatesExpanded) }
+    }
+
+    suspend fun openPanel(panel: ActivePanel) {
+        if (panel != ActivePanel.QWERTY && _state.value.composing) {
+            commitComposingBeforeDirectText()
+        }
+        _state.update { current ->
+            val target = if (current.panel == panel && panel != ActivePanel.QWERTY) {
+                ActivePanel.QWERTY
+            } else {
+                panel
+            }
+            current.copy(
+                panel = target,
+                candidatesExpanded = false,
+                isSelecting = false,
+                pendingDelete = null,
+            )
+        }
+    }
+
+    fun backToQwerty() {
+        _state.update {
+            it.copy(
+                panel = ActivePanel.QWERTY,
+                candidatesExpanded = false,
+                isSelecting = false,
+                pendingDelete = null,
+            )
+        }
+    }
+
+    fun toggleSymbolLock() {
+        _state.update { it.copy(symbolLocked = !it.symbolLocked) }
+    }
+
+    fun onSymbolSelected(symbol: String) {
+        sink.commitText(symbol)
+        if (!_state.value.symbolLocked) {
+            backToQwerty()
+        }
+    }
+
+    fun onDirectCommit(text: String) {
+        if (text.isNotEmpty()) {
+            sink.commitText(text)
+        }
+    }
+
+    fun onCursorKey(key: CursorKey) {
+        if (key == CursorKey.BACK) {
+            backToQwerty()
+            return
+        }
+        val nextSelecting = cursorHandler.handle(key, _state.value.isSelecting)
+        _state.update { it.copy(isSelecting = nextSelecting) }
+    }
+
+    fun onHideKeyboard() {
+        sink.hideKeyboard()
+    }
+
+    fun onSwitchSystemIme() {
+        sink.showInputMethodPicker()
+    }
+
+    fun onOpenFullSettings() {
+        sink.openSettingsActivity()
+    }
+
+    private suspend fun commitComposingBeforeDirectText() {
+        val current = _state.value
+        if (!current.composing) return
+        if (current.candidates.isNotEmpty()) {
+            val res = rime.selectCandidate(0)
+            applyRimeResult(res.commitText, res.context)
+            if (_state.value.composing) {
+                val left = _state.value.preedit
+                val ctx = rime.clearComposition()
+                if (left.isNotEmpty()) sink.commitText(left)
+                applyContext(ctx)
+            }
+        } else {
+            commitRawPreeditIfComposing()
+        }
+    }
+
+    private suspend fun commitRawPreeditIfComposing() {
+        val current = _state.value
+        if (!current.composing) return
+        val raw = current.preedit
+        val ctx = rime.clearComposition()
+        if (raw.isNotEmpty()) sink.commitText(raw)
+        applyContext(ctx)
+    }
+
+    private fun applyRimeResult(commitText: String?, context: RimeContext) {
+        if (!commitText.isNullOrEmpty()) {
+            sink.commitText(commitText)
+        }
+        applyContext(context)
+    }
+
+    private fun applyContext(context: RimeContext) {
+        if (context.composing && context.preedit.isNotEmpty()) {
+            sink.setComposingText(context.preedit)
+        } else {
+            sink.finishComposingText()
+        }
+        _state.update {
+            it.copy(
+                composing = context.composing,
+                preedit = context.preedit,
+                candidates = context.candidates,
+                candidatesExpanded = if (context.composing) it.candidatesExpanded else false,
+            )
+        }
+    }
+
+    private fun resolveEnterAction(imeOptions: Int): EnterAction {
+        if ((imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0) {
+            return EnterAction.DEFAULT
+        }
+        return when (imeOptions and EditorInfo.IME_MASK_ACTION) {
+            EditorInfo.IME_ACTION_GO -> EnterAction.GO
+            EditorInfo.IME_ACTION_SEARCH -> EnterAction.SEARCH
+            EditorInfo.IME_ACTION_SEND -> EnterAction.SEND
+            EditorInfo.IME_ACTION_NEXT -> EnterAction.NEXT
+            EditorInfo.IME_ACTION_DONE -> EnterAction.DONE
+            else -> EnterAction.DEFAULT
+        }
+    }
+
+    companion object {
+        private const val X11_KEY_BACKSPACE = 0xff08
+        private const val DOUBLE_TAP_MS = 350L
+    }
+}
