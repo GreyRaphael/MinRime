@@ -51,9 +51,10 @@ option(YAML_CPP_BUILD_TOOLS "" OFF)
 option(YAML_CPP_BUILD_TESTS "" OFF)
 option(YAML_CPP_INSTALL "" OFF)
 add_subdirectory("${DEPS_DIR}/librime/deps/yaml-cpp" "${CMAKE_BINARY_DIR}/yaml-cpp")
+add_library(YamlCpp::YamlCpp ALIAS yaml-cpp)
 set(YamlCpp_FOUND TRUE CACHE BOOL "" FORCE)
 set(YamlCpp_INCLUDE_PATH "${DEPS_DIR}/librime/deps/yaml-cpp/include" CACHE PATH "" FORCE)
-set(YamlCpp_LIBRARY yaml-cpp CACHE STRING "" FORCE)
+set(YamlCpp_LIBRARY YamlCpp::YamlCpp CACHE STRING "" FORCE)
 set(YamlCpp_STATIC TRUE CACHE BOOL "" FORCE)
 set(YamlCpp_NEW_API TRUE CACHE BOOL "" FORCE)
 
@@ -68,30 +69,33 @@ option(LEVELDB_BUILD_TESTS "" OFF)
 option(LEVELDB_BUILD_BENCHMARKS "" OFF)
 option(LEVELDB_INSTALL "" OFF)
 add_subdirectory("${DEPS_DIR}/librime/deps/leveldb" "${CMAKE_BINARY_DIR}/leveldb")
+add_library(LevelDb::LevelDb ALIAS leveldb)
 set(LevelDb_FOUND TRUE CACHE BOOL "" FORCE)
 set(LevelDb_INCLUDE_PATH "${DEPS_DIR}/librime/deps/leveldb/include" CACHE PATH "" FORCE)
-set(LevelDb_LIBRARY leveldb CACHE STRING "" FORCE)
+set(LevelDb_LIBRARY LevelDb::LevelDb CACHE STRING "" FORCE)
 set(LevelDb_STATIC TRUE CACHE BOOL "" FORCE)
 
 # 4. marisa-trie
 set(ENABLE_TOOLS OFF CACHE BOOL "" FORCE)
 add_subdirectory("${DEPS_DIR}/librime/deps/marisa-trie" "${CMAKE_BINARY_DIR}/marisa-trie")
+add_library(Marisa::Marisa ALIAS marisa)
 set(Marisa_FOUND TRUE CACHE BOOL "" FORCE)
 set(Marisa_INCLUDE_PATH "${DEPS_DIR}/librime/deps/marisa-trie/include" CACHE PATH "" FORCE)
-set(Marisa_LIBRARY marisa CACHE STRING "" FORCE)
+set(Marisa_LIBRARY Marisa::Marisa CACHE STRING "" FORCE)
 set(Marisa_STATIC TRUE CACHE BOOL "" FORCE)
 set(LIBMARISA marisa CACHE STRING "" FORCE)
 option(USE_SYSTEM_MARISA "" ON)
 
 # 5. opencc
 add_subdirectory("${DEPS_DIR}/librime/deps/opencc" "${CMAKE_BINARY_DIR}/opencc")
+add_library(Opencc::Opencc ALIAS libopencc)
 file(GLOB _opencc_headers
     "${DEPS_DIR}/librime/deps/opencc/src/*.hpp"
     "${CMAKE_BINARY_DIR}/opencc/src/opencc_config.h")
 file(COPY ${_opencc_headers} DESTINATION "${CMAKE_BINARY_DIR}/include/opencc")
 set(Opencc_FOUND TRUE CACHE BOOL "" FORCE)
 set(Opencc_INCLUDE_PATH "${DEPS_DIR}/librime/deps/opencc/src" CACHE PATH "" FORCE)
-set(Opencc_LIBRARY libopencc CACHE STRING "" FORCE)
+set(Opencc_LIBRARY Opencc::Opencc CACHE STRING "" FORCE)
 set(Opencc_STATIC TRUE CACHE BOOL "" FORCE)
 
 # 6. Merge BSD plugins (librime-lua + librime-octagram) into librime/plugins
