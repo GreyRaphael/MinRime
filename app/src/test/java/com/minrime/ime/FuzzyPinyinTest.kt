@@ -1,5 +1,6 @@
 package com.minrime.ime
 
+import com.minrime.ime.data.PreeditPosition
 import com.minrime.ime.rime.ContextPredictMode
 import com.minrime.ime.rime.FuzzyPinyinConfig
 import com.minrime.ime.rime.FuzzyPinyinPatchWriter
@@ -76,5 +77,9 @@ class FuzzyPinyinTest {
         assertEquals(ContextPredictMode.OFF, ContextPredictMode.fromPref(null))
         assertEquals(ContextPredictMode.REORDER, ContextPredictMode.fromPref("reorder"))
         assertEquals(ContextPredictMode.POST, ContextPredictMode.fromPref("post"))
+
+        assertEquals(PreeditPosition.TOP_BAR, PreeditPosition.fromPref(null))
+        assertEquals(PreeditPosition.TOP_BAR, PreeditPosition.fromPref("top_bar"))
+        assertEquals(PreeditPosition.INLINE_LEFT, PreeditPosition.fromPref("inline_left"))
     }
 }

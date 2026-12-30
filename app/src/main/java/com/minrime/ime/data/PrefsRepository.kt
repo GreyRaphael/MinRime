@@ -18,12 +18,12 @@ import kotlinx.coroutines.flow.map
 private val Context.minRimeDataStore by preferencesDataStore(name = "minrime_prefs")
 
 enum class PreeditPosition(val prefValue: String) {
-    INLINE_LEFT("inline_left"),
-    TOP_BAR("top_bar");
+    TOP_BAR("top_bar"),
+    INLINE_LEFT("inline_left");
 
     companion object {
         fun fromPref(value: String?): PreeditPosition =
-            entries.firstOrNull { it.prefValue == value } ?: INLINE_LEFT
+            entries.firstOrNull { it.prefValue == value } ?: TOP_BAR
     }
 }
 
@@ -37,7 +37,7 @@ data class MinRimeSettings(
     val contextPredictMode: ContextPredictMode = ContextPredictMode.OFF,
     val autoEncodeWordsEnabled: Boolean = false,
     val swipeBackspaceClearEnabled: Boolean = false,
-    val preeditPosition: PreeditPosition = PreeditPosition.INLINE_LEFT,
+    val preeditPosition: PreeditPosition = PreeditPosition.TOP_BAR,
     val frequentEmojis: List<String> = SymbolEmojiData.DEFAULT_FREQUENT_EMOJIS,
     val frequentSymbols: List<String> = SymbolEmojiData.DEFAULT_COMMON_SYMBOLS,
 ) {

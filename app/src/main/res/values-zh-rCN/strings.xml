@@ -107,9 +107,9 @@
     <string name="settings_feature_predict_desc_post">包含上下文调频，并在上屏后弹出下一词联想</string>
     <string name="settings_feature_preedit_position">拼音编码位置</string>
     <string name="settings_feature_preedit_inline">候选栏左侧</string>
-    <string name="settings_feature_preedit_top">顶栏上方</string>
-    <string name="settings_feature_preedit_desc_inline">嵌入候选栏最左侧，顶栏恒定 46dp 严格双行，点击可原样上屏编码</string>
-    <string name="settings_feature_preedit_desc_top">在候选栏上方显示轻量拼音小条，适合长句完整预览，点击可原样上屏</string>
+    <string name="settings_feature_preedit_top">悬浮耳贴</string>
+    <string name="settings_feature_preedit_desc_inline">嵌入候选栏最左侧，顶栏恒定 40dp 严格双行，点击可原样上屏编码</string>
+    <string name="settings_feature_preedit_desc_top">紧贴顶栏左上角的紧凑耳贴，右侧全透明且触摸穿透 App，点击可原样上屏</string>
     <string name="settings_section_fuzzy">拼音模糊音</string>
     <string name="settings_fuzzy_enable">开启拼音模糊音</string>
     <string name="settings_fuzzy_desc">自动兼容 z↔zh、c↔ch、s↔sh、an↔ang 等易混音</string>

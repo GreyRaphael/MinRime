@@ -750,8 +750,8 @@ private fun PreeditPositionSelector(
     onSelect: (PreeditPosition) -> Unit,
 ) {
     val options = listOf(
-        PreeditPosition.INLINE_LEFT to stringResource(R.string.settings_feature_preedit_inline),
         PreeditPosition.TOP_BAR to stringResource(R.string.settings_feature_preedit_top),
+        PreeditPosition.INLINE_LEFT to stringResource(R.string.settings_feature_preedit_inline),
     )
     Row(
         modifier = Modifier
