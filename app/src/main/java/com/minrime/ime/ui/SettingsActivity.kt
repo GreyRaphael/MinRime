@@ -357,9 +357,20 @@ private fun SettingsScreen(
                 }
             }
 
-            // 3. Input Features (Emoji, Key Correction, Context Predict, Auto-Encode, Swipe Backspace)
+            // 3. Input Features (English Candidates, Emoji, Key Correction, Context Predict, Auto-Encode, Swipe Backspace)
             item {
                 SettingsCard(title = stringResource(R.string.settings_section_features)) {
+                    FeatureToggleRow(
+                        title = stringResource(R.string.settings_feature_english_candidates),
+                        description = stringResource(R.string.settings_feature_english_candidates_desc),
+                        checked = settings.englishCandidatesEnabled,
+                        onCheckedChange = { enabled ->
+                            scope.launch {
+                                container.prefs.setEnglishCandidatesEnabled(enabled)
+                            }
+                        },
+                    )
+                    Spacer(Modifier.height(10.dp))
                     FeatureToggleRow(
                         title = stringResource(R.string.settings_feature_emoji),
                         description = stringResource(R.string.settings_feature_emoji_desc),

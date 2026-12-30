@@ -88,6 +88,8 @@
     <string name="settings_section_keyboard">键盘设置</string>
     <string name="settings_keyboard_height">键盘高度（%1$ddp）</string>
     <string name="settings_section_features">输入增强</string>
+    <string name="settings_feature_english_candidates">英文候选词</string>
+    <string name="settings_feature_english_candidates_desc">英文模式下复用已导入词库的英文方案显示单词候选（密码/邮箱/网址框自动直出）</string>
     <string name="settings_feature_emoji">候选词 Emoji 联想</string>
     <string name="settings_feature_emoji_desc">输入如 haha 时在候选栏显示相关表情</string>
     <string name="settings_feature_correction">26 键邻键防误触纠错</string>

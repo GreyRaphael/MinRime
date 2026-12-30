@@ -88,6 +88,8 @@
     <string name="settings_section_keyboard">Keyboard</string>
     <string name="settings_keyboard_height">Keyboard Height (%1$ddp)</string>
     <string name="settings_section_features">Input Features</string>
+    <string name="settings_feature_english_candidates">English Suggestions</string>
+    <string name="settings_feature_english_candidates_desc">Show word candidates in English mode using the imported Rime English schema</string>
     <string name="settings_feature_emoji">Emoji Suggestions</string>
     <string name="settings_feature_emoji_desc">Show matching emojis in candidates (e.g. haha → 😄)</string>
     <string name="settings_feature_correction">QWERTY Key Correction</string>
