@@ -34,14 +34,40 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.minrime.ime.R
 import com.minrime.ime.core.ActivePanel
 import com.minrime.ime.core.ImeUiState
+import com.minrime.ime.rime.CandidateCommentFormatter
 import com.minrime.ime.rime.RimeCandidate
+
+private val CompactLineHeightStyle = LineHeightStyle(
+    alignment = LineHeightStyle.Alignment.Center,
+    trim = LineHeightStyle.Trim.Both,
+)
+
+private val PreeditTextStyle = TextStyle(
+    fontSize = 11.5.sp,
+    lineHeight = 13.sp,
+    lineHeightStyle = CompactLineHeightStyle,
+)
+
+private val CandidateCommentTextStyle = TextStyle(
+    fontSize = 9.5.sp,
+    lineHeight = 10.5.sp,
+    lineHeightStyle = CompactLineHeightStyle,
+)
+
+private val CandidateWordTextStyle = TextStyle(
+    fontSize = 15.5.sp,
+    lineHeight = 17.5.sp,
+    lineHeightStyle = CompactLineHeightStyle,
+)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -64,19 +90,17 @@ fun ToolbarAndCandidateBar(
             Text(
                 text = state.preedit,
                 color = MinRimeColors.Accent,
-                fontSize = 12.sp,
+                style = PreeditTextStyle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 2.dp),
+                    .padding(start = 12.dp, end = 12.dp, top = 3.dp, bottom = 0.dp),
             )
         }
 
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(46.dp),
+            modifier = Modifier.fillMaxWidth(),
             contentAlignment = Alignment.Center,
         ) {
             when {
@@ -206,10 +230,13 @@ private fun CandidateStrip(
     onLongPress: (Int, String) -> Unit,
     onToggleExpand: () -> Unit,
 ) {
+    val anyHasComment = candidates.any { it.comment.isNotBlank() }
+    val stripHeight = if (anyHasComment) 36.dp else 32.dp
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(46.dp),
+            .height(stripHeight),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         LazyRow(
@@ -217,26 +244,49 @@ private fun CandidateStrip(
                 .weight(1f)
                 .fillMaxHeight(),
             contentPadding = PaddingValues(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             itemsIndexed(candidates) { index, candidate ->
-                Box(
+                val comment = CandidateCommentFormatter.format(candidate.comment)
+                Column(
                     modifier = Modifier
+                        .fillMaxHeight()
                         .clip(RoundedCornerShape(8.dp))
                         .combinedClickable(
                             onClick = { onSelect(index) },
                             onLongClick = { onLongPress(index, candidate.text) },
                         )
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    contentAlignment = Alignment.Center,
+                        .padding(
+                            start = 9.dp,
+                            end = 9.dp,
+                            top = 1.dp,
+                            bottom = if (anyHasComment) 3.dp else 1.dp,
+                        ),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = if (anyHasComment) Arrangement.Bottom else Arrangement.Center,
                 ) {
+                    if (comment.isNotEmpty()) {
+                        Text(
+                            text = comment,
+                            color = if (index == 0) {
+                                MinRimeColors.Accent.copy(alpha = 0.78f)
+                            } else {
+                                MinRimeColors.TextSecondary
+                            },
+                            style = CandidateCommentTextStyle,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                        Spacer(Modifier.height(1.dp))
+                    }
                     Text(
                         text = candidate.text,
                         color = if (index == 0) MinRimeColors.Accent else MinRimeColors.TextPrimary,
-                        fontSize = 16.sp,
+                        style = CandidateWordTextStyle,
                         fontWeight = if (index == 0) FontWeight.SemiBold else FontWeight.Normal,
                         maxLines = 1,
+                        softWrap = false,
                     )
                 }
             }
@@ -244,7 +294,7 @@ private fun CandidateStrip(
 
         Box(
             modifier = Modifier
-                .size(width = 44.dp, height = 38.dp)
+                .size(width = 42.dp, height = stripHeight)
                 .clip(RoundedCornerShape(8.dp))
                 .clickable(onClick = onToggleExpand),
             contentAlignment = Alignment.Center,
@@ -257,7 +307,7 @@ private fun CandidateStrip(
                     if (expanded) R.string.cd_collapse_candidates else R.string.cd_expand_candidates,
                 ),
                 tint = MinRimeColors.IconIdle,
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(20.dp),
             )
         }
     }
@@ -325,7 +375,7 @@ fun ExpandedCandidatesPanel(
             .padding(6.dp),
     ) {
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 68.dp),
+            columns = GridCells.Adaptive(minSize = 76.dp),
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight(),
@@ -333,22 +383,39 @@ fun ExpandedCandidatesPanel(
             verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             itemsIndexed(candidates) { index, candidate ->
-                Box(
+                val comment = CandidateCommentFormatter.format(candidate.comment)
+                Column(
                     modifier = Modifier
-                        .height(42.dp)
+                        .height(46.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .background(MinRimeColors.KeySurface)
                         .combinedClickable(
                             onClick = { onSelect(index) },
                             onLongClick = { onLongPress(index, candidate.text) },
                         )
-                        .padding(horizontal = 6.dp),
-                    contentAlignment = Alignment.Center,
+                        .padding(horizontal = 6.dp, vertical = 3.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
                 ) {
+                    if (comment.isNotEmpty()) {
+                        Text(
+                            text = comment,
+                            color = if (index == 0) {
+                                MinRimeColors.Accent.copy(alpha = 0.78f)
+                            } else {
+                                MinRimeColors.TextSecondary
+                            },
+                            style = CandidateCommentTextStyle,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(1.dp))
+                    }
                     Text(
                         text = candidate.text,
                         color = if (index == 0) MinRimeColors.Accent else MinRimeColors.TextPrimary,
-                        fontSize = 15.sp,
+                        style = CandidateWordTextStyle.copy(fontSize = 15.sp, lineHeight = 17.sp),
+                        fontWeight = if (index == 0) FontWeight.SemiBold else FontWeight.Normal,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
