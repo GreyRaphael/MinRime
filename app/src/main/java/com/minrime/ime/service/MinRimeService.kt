@@ -16,7 +16,10 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
@@ -43,10 +46,12 @@ import kotlinx.coroutines.launch
 class MinRimeService :
     InputMethodService(),
     LifecycleOwner,
+    ViewModelStoreOwner,
     SavedStateRegistryOwner,
     ImeActionSink {
 
     private val lifecycleRegistry = LifecycleRegistry(this)
+    private val store = ViewModelStore()
     private val savedStateController = SavedStateRegistryController.create(this)
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val bottomInsetPx = MutableStateFlow(0)
@@ -61,6 +66,7 @@ class MinRimeService :
     }
 
     override val lifecycle: Lifecycle get() = lifecycleRegistry
+    override val viewModelStore: ViewModelStore get() = store
     override val savedStateRegistry: SavedStateRegistry get() = savedStateController.savedStateRegistry
 
     override fun onCreate() {
@@ -90,6 +96,7 @@ class MinRimeService :
             isForceDarkAllowed = false
             setBackgroundColor(0xFF121316.toInt())
             setViewTreeLifecycleOwner(this@MinRimeService)
+            setViewTreeViewModelStoreOwner(this@MinRimeService)
             setViewTreeSavedStateRegistryOwner(this@MinRimeService)
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -165,6 +172,7 @@ class MinRimeService :
     override fun onDestroy() {
         clipboardManager?.removePrimaryClipChangedListener(clipListener)
         lifecycleRegistry.currentState = Lifecycle.State.DESTROYED
+        store.clear()
         serviceScope.cancel()
         super.onDestroy()
     }
@@ -172,6 +180,7 @@ class MinRimeService :
     private fun attachWindowTreeOwners() {
         window?.window?.decorView?.let { decor ->
             decor.setViewTreeLifecycleOwner(this)
+            decor.setViewTreeViewModelStoreOwner(this)
             decor.setViewTreeSavedStateRegistryOwner(this)
         }
     }

@@ -22,9 +22,11 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -39,6 +41,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -272,7 +275,9 @@ private fun SettingsScreen(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
+                .imePadding(),
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -305,6 +310,7 @@ private fun SettingsScreen(
                         value = testText,
                         onValueChange = { testText = it },
                         placeholder = { Text(stringResource(R.string.settings_test_hint), fontSize = 13.sp) },
+                        colors = darkTextFieldColors(),
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = false,
                         maxLines = 3,
@@ -503,6 +509,7 @@ private fun SettingsScreen(
                             value = customWord,
                             onValueChange = { customWord = it },
                             placeholder = { Text(stringResource(R.string.settings_custom_word_hint), fontSize = 12.sp) },
+                            colors = darkTextFieldColors(),
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                         )
@@ -510,6 +517,7 @@ private fun SettingsScreen(
                             value = customCode,
                             onValueChange = { customCode = it },
                             placeholder = { Text(stringResource(R.string.settings_custom_code_hint), fontSize = 12.sp) },
+                            colors = darkTextFieldColors(),
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                         )
@@ -618,6 +626,7 @@ private fun SettingsScreen(
                             value = newQuickPhrase,
                             onValueChange = { newQuickPhrase = it },
                             placeholder = { Text(stringResource(R.string.phrases_add_hint), fontSize = 13.sp) },
+                            colors = darkTextFieldColors(),
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                         )
@@ -672,6 +681,17 @@ private fun SettingsScreen(
         }
     }
 }
+
+@Composable
+private fun darkTextFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = MinRimeColors.TextPrimary,
+    unfocusedTextColor = MinRimeColors.TextPrimary,
+    focusedPlaceholderColor = MinRimeColors.TextSecondary,
+    unfocusedPlaceholderColor = MinRimeColors.TextSecondary,
+    focusedBorderColor = MinRimeColors.Accent,
+    unfocusedBorderColor = MinRimeColors.SwitchOffBorder,
+    cursorColor = MinRimeColors.Accent,
+)
 
 @Composable
 private fun SettingsCard(

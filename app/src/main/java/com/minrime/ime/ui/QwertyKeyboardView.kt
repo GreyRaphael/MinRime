@@ -173,6 +173,10 @@ class QwertyKeyboardView(context: Context) : View(context) {
         }
     }
 
+    private val bgPaint = Paint().apply {
+        style = Paint.Style.FILL
+        color = 0xFF121316.toInt()
+    }
     private val keyFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val keyBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -257,7 +261,8 @@ class QwertyKeyboardView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        canvas.drawColor(0xFF121316.toInt())
+        // Draw strictly within this View's bounds; canvas.drawColor() would overdraw sibling Compose layers.
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
 
         val pressedKeys = activePointers.values.associateBy { it.key }
         val rowHeight = rows.firstOrNull()?.firstOrNull()?.rect?.height() ?: return
