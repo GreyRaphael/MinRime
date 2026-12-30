@@ -9,7 +9,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.InputStream
-import java.io.OutputStream
 import java.util.concurrent.Executors
 
 /**
@@ -213,61 +212,6 @@ class RimeEngine(context: Context) : RimeBackend {
             }
         }
     }
-
-    suspend fun exportUserDictBackup(outputStream: OutputStream): Result<Int> =
-        withContext(dispatcher) {
-            runCatching {
-                if (started && RimeNative.isLibraryLoaded) {
-                    RimeNative.nativeSyncUserData()
-                }
-                UserDictManager.exportBackupZip(userDir, outputStream)
-            }
-        }
-
-    suspend fun importUserDictBackup(inputStream: InputStream): Result<Int> =
-        withContext(dispatcher) {
-            runCatching {
-                val restored = UserDictManager.importBackupZip(userDir, inputStream)
-                if (started && RimeNative.isLibraryLoaded) {
-                    RimeNative.nativeSyncUserData()
-                    val targetSchema = activeSchemaId.ifBlank {
-                        DictImporter.detectPrimaryFullPinyinSchema(userDir).orEmpty()
-                    }
-                    if (targetSchema.isNotBlank()) {
-                        destroyCurrentSession()
-                        redeployOrStartup(targetSchema)
-                    }
-                }
-                restored
-            }
-        }
-
-    suspend fun readCustomPhrases(): List<CustomPhraseEntry> =
-        withContext(dispatcher) { UserDictManager.readCustomPhrases(userDir) }
-
-    suspend fun addCustomPhraseAndDeploy(entry: CustomPhraseEntry): List<CustomPhraseEntry> =
-        withContext(dispatcher) {
-            UserDictManager.addCustomPhrase(userDir, entry)
-            val updated = UserDictManager.readCustomPhrases(userDir)
-            if (started && activeSchemaId.isNotBlank()) {
-                _status.value = RimeEngineStatus.Deploying
-                destroyCurrentSession()
-                redeployOrStartup(activeSchemaId)
-            }
-            updated
-        }
-
-    suspend fun deleteCustomPhraseAndDeploy(entry: CustomPhraseEntry): List<CustomPhraseEntry> =
-        withContext(dispatcher) {
-            UserDictManager.deleteCustomPhrase(userDir, entry)
-            val updated = UserDictManager.readCustomPhrases(userDir)
-            if (started && activeSchemaId.isNotBlank()) {
-                _status.value = RimeEngineStatus.Deploying
-                destroyCurrentSession()
-                redeployOrStartup(activeSchemaId)
-            }
-            updated
-        }
 
     private fun ensureSchemaPatchAndDefault(schemaId: String, fuzzy: FuzzyPinyinConfig) {
         val defaultCustom = File(userDir, "default.custom.yaml")

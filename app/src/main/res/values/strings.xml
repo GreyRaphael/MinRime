@@ -90,11 +90,6 @@
     <string name="settings_section_fuzzy">Fuzzy Pinyin</string>
     <string name="settings_fuzzy_enable">Enable Fuzzy Pinyin</string>
     <string name="settings_fuzzy_desc">Relax initials/finals such as z↔zh, c↔ch, s↔sh, an↔ang</string>
-    <string name="settings_section_user_dict">User Dictionary</string>
-    <string name="settings_custom_word_hint">Phrase (e.g. 你好)</string>
-    <string name="settings_custom_code_hint">Pinyin code (e.g. ni hao)</string>
-    <string name="settings_export_user_dict">Export User Dictionary Backup</string>
-    <string name="settings_import_user_dict">Restore User Dictionary Backup</string>
     <string name="settings_manage_phrases">Manage Quick Phrases</string>
 
     <!-- Actions & Feedback -->
@@ -105,7 +100,5 @@
     <string name="msg_import_success">Imported and deployed: %1$s</string>
     <string name="msg_import_failed">Import failed: %1$s</string>
     <string name="msg_deploy_done">Rime redeployed</string>
-    <string name="msg_backup_exported">User dictionary exported</string>
-    <string name="msg_backup_imported">User dictionary restored</string>
     <string name="msg_native_unavailable">librime native library not bundled yet</string>
 </resources>

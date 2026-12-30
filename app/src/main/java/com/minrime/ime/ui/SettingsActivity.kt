@@ -73,7 +73,6 @@ import com.minrime.ime.MinRimeApplication
 import com.minrime.ime.R
 import com.minrime.ime.data.AppContainer
 import com.minrime.ime.data.MinRimeSettings
-import com.minrime.ime.rime.CustomPhraseEntry
 import com.minrime.ime.rime.FuzzyRule
 import com.minrime.ime.rime.RimeEngineStatus
 import kotlinx.coroutines.flow.first
@@ -143,21 +142,11 @@ private fun SettingsScreen(
 
     var testText by remember { mutableStateOf("") }
     var newQuickPhrase by remember { mutableStateOf("") }
-    var customWord by remember { mutableStateOf("") }
-    var customCode by remember { mutableStateOf("") }
-    var customPhrases by remember { mutableStateOf<List<CustomPhraseEntry>>(emptyList()) }
 
     LaunchedEffect(Unit) {
         val prefs = container.prefs.settingsFlow.first()
         if (container.rimeEngine.status.value is RimeEngineStatus.Uninitialized) {
             container.rimeEngine.initialize(prefs.activeSchemaId, prefs.fuzzyPinyin)
-        }
-        customPhrases = container.rimeEngine.readCustomPhrases()
-    }
-
-    LaunchedEffect(rimeStatus) {
-        if (rimeStatus is RimeEngineStatus.Ready) {
-            customPhrases = container.rimeEngine.readCustomPhrases()
         }
     }
 
@@ -187,7 +176,6 @@ private fun SettingsScreen(
                     container.rimeEngine.importDictionaryZip(input, settings.fuzzyPinyin)
                         .onSuccess { result ->
                             container.prefs.setActiveSchemaId(result.schemaId)
-                            customPhrases = container.rimeEngine.readCustomPhrases()
                             snackbarHostState.showSnackbar(
                                 context.getString(R.string.msg_import_success, result.schemaId),
                             )
@@ -202,43 +190,6 @@ private fun SettingsScreen(
         }
     }
 
-    val exportBackupLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/zip"),
-    ) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            val out = context.contentResolver.openOutputStream(uri) ?: return@launch
-            out.use { stream ->
-                container.rimeEngine.exportUserDictBackup(stream)
-                    .onSuccess {
-                        snackbarHostState.showSnackbar(context.getString(R.string.msg_backup_exported))
-                    }
-                    .onFailure { err ->
-                        snackbarHostState.showSnackbar(err.message ?: "Export failed")
-                    }
-            }
-        }
-    }
-
-    val importBackupLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument(),
-    ) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            val input = context.contentResolver.openInputStream(uri) ?: return@launch
-            input.use { stream ->
-                container.rimeEngine.importUserDictBackup(stream)
-                    .onSuccess {
-                        customPhrases = container.rimeEngine.readCustomPhrases()
-                        snackbarHostState.showSnackbar(context.getString(R.string.msg_backup_imported))
-                    }
-                    .onFailure { err ->
-                        snackbarHostState.showSnackbar(err.message ?: "Restore failed")
-                    }
-            }
-        }
-    }
-
     LaunchedEffect(initialAction) {
         when (initialAction) {
             SettingsActivity.ACTION_IMPORT_DICT -> {
@@ -248,7 +199,7 @@ private fun SettingsScreen(
 
             SettingsActivity.ACTION_MANAGE_PHRASES -> {
                 onConsumeAction()
-                listState.animateScrollToItem(5)
+                listState.animateScrollToItem(4)
             }
         }
     }
@@ -497,124 +448,7 @@ private fun SettingsScreen(
                 }
             }
 
-            // 4. User Dictionary & Backup
-            item {
-                SettingsCard(title = stringResource(R.string.settings_section_user_dict)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        OutlinedTextField(
-                            value = customWord,
-                            onValueChange = { customWord = it },
-                            placeholder = { Text(stringResource(R.string.settings_custom_word_hint), fontSize = 12.sp) },
-                            colors = darkTextFieldColors(),
-                            singleLine = true,
-                            modifier = Modifier.weight(1f),
-                        )
-                        OutlinedTextField(
-                            value = customCode,
-                            onValueChange = { customCode = it },
-                            placeholder = { Text(stringResource(R.string.settings_custom_code_hint), fontSize = 12.sp) },
-                            colors = darkTextFieldColors(),
-                            singleLine = true,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Button(
-                            onClick = {
-                                val w = customWord.trim()
-                                val c = customCode.trim()
-                                if (w.isNotEmpty() && c.isNotEmpty()) {
-                                    customWord = ""
-                                    customCode = ""
-                                    scope.launch {
-                                        customPhrases = container.rimeEngine.addCustomPhraseAndDeploy(
-                                            CustomPhraseEntry(w, c),
-                                        )
-                                    }
-                                }
-                            },
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MinRimeColors.KeyAccentSurface,
-                                contentColor = MinRimeColors.TextPrimary,
-                            ),
-                        ) {
-                            Text(stringResource(R.string.action_add), fontSize = 12.sp)
-                        }
-                    }
-
-                    if (customPhrases.isNotEmpty()) {
-                        Spacer(Modifier.height(8.dp))
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            customPhrases.take(15).forEach { entry ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(MinRimeColors.KeySurface)
-                                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        text = "${entry.word}  (${entry.code})",
-                                        color = MinRimeColors.TextPrimary,
-                                        fontSize = 13.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    Icon(
-                                        painter = painterResource(R.drawable.ic_close),
-                                        contentDescription = stringResource(R.string.action_delete),
-                                        tint = MinRimeColors.TextSecondary,
-                                        modifier = Modifier
-                                            .size(18.dp)
-                                            .clickable {
-                                                scope.launch {
-                                                    customPhrases = container.rimeEngine
-                                                        .deleteCustomPhraseAndDeploy(entry)
-                                                }
-                                            },
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    Spacer(Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        OutlinedButton(
-                            onClick = { exportBackupLauncher.launch("minrime-userdict-backup.zip") },
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text(
-                                stringResource(R.string.settings_export_user_dict),
-                                fontSize = 12.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        OutlinedButton(
-                            onClick = { importBackupLauncher.launch(arrayOf("application/zip", "*/*")) },
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text(
-                                stringResource(R.string.settings_import_user_dict),
-                                fontSize = 12.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-            }
-
-            // 5. Manage Quick Phrases
+            // 4. Manage Quick Phrases
             item {
                 SettingsCard(title = stringResource(R.string.settings_manage_phrases)) {
                     Row(
