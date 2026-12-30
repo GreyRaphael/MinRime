@@ -50,6 +50,7 @@ if [[ ! -d "${DEPS_DIR}/boost" ]]; then
 fi
 
 cmake -S "${SCRIPT_DIR}" -B "${BUILD_DIR}" -G Ninja \
+    -DCMAKE_MAKE_PROGRAM="$(command -v ninja)" \
     -DCMAKE_TOOLCHAIN_FILE="${ANDROID_NDK}/build/cmake/android.toolchain.cmake" \
     -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
     -DANDROID_ABI=arm64-v8a \
