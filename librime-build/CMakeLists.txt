@@ -119,6 +119,8 @@ add_library(rime_jni SHARED
 )
 target_include_directories(rime_jni PRIVATE
     "${DEPS_DIR}/librime/include"
+    "${DEPS_DIR}/librime/src"
+    "${CMAKE_BINARY_DIR}/librime/src"
 )
 target_link_libraries(rime_jni PRIVATE
     -Wl,--whole-archive
