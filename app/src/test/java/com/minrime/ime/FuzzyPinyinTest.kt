@@ -1,8 +1,11 @@
 package com.minrime.ime
 
+import com.minrime.ime.rime.ContextPredictMode
 import com.minrime.ime.rime.FuzzyPinyinConfig
 import com.minrime.ime.rime.FuzzyPinyinPatchWriter
 import com.minrime.ime.rime.FuzzyRule
+import com.minrime.ime.rime.RimeFeatureOptions
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -50,5 +53,28 @@ class FuzzyPinyinTest {
         )
         assertTrue(rimeIceYaml.contains("translator/spelling_hints: 8"))
         assertTrue(rimeIceYaml.contains("translator/keep_comments: true"))
+    }
+
+    @Test
+    fun reflectsKeyCorrectionAndAutoEncodeFeatureFlags() {
+        val disabledYaml = FuzzyPinyinPatchWriter.buildPatchYaml(
+            fuzzy = FuzzyPinyinConfig(enabled = false),
+            features = RimeFeatureOptions(keyCorrection = false, autoEncodeWords = false),
+        )
+        assertTrue(disabledYaml.contains("translator/enable_correction: false"))
+        assertTrue(disabledYaml.contains("translator/enable_encoder: false"))
+        assertTrue(disabledYaml.contains("translator/encode_commit_history: false"))
+
+        val enabledYaml = FuzzyPinyinPatchWriter.buildPatchYaml(
+            fuzzy = FuzzyPinyinConfig(enabled = false),
+            features = RimeFeatureOptions(keyCorrection = true, autoEncodeWords = true),
+        )
+        assertTrue(enabledYaml.contains("translator/enable_correction: true"))
+        assertTrue(enabledYaml.contains("translator/enable_encoder: true"))
+        assertTrue(enabledYaml.contains("translator/encode_commit_history: true"))
+
+        assertEquals(ContextPredictMode.OFF, ContextPredictMode.fromPref(null))
+        assertEquals(ContextPredictMode.REORDER, ContextPredictMode.fromPref("reorder"))
+        assertEquals(ContextPredictMode.POST, ContextPredictMode.fromPref("post"))
     }
 }

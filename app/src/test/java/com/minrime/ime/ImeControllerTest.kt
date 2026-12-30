@@ -222,4 +222,23 @@ class ImeControllerTest {
         assertEquals(ActivePanel.NUMBER, ctrl.state.value.panel)
         assertEquals(EnterAction.GO, ctrl.state.value.enterAction)
     }
+
+    @Test
+    fun clearComposingWipesActivePinyinWithoutDeletingCommittedText() = runTest {
+        val sink = FakeSink()
+        val ctrl = ImeController(FakeRime(), sink)
+
+        ctrl.onPrimaryLetter('n')
+        ctrl.onPrimaryLetter('i')
+        assertEquals(true, ctrl.state.value.composing)
+
+        ctrl.onClearComposing()
+        assertEquals(false, ctrl.state.value.composing)
+        assertEquals("", ctrl.state.value.preedit)
+        assertEquals(0, sink.backwardDeletes)
+
+        // Calling again when idle must not delete committed text.
+        ctrl.onClearComposing()
+        assertEquals(0, sink.backwardDeletes)
+    }
 }

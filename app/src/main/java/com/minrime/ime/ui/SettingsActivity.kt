@@ -14,8 +14,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -38,6 +40,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -73,6 +76,7 @@ import com.minrime.ime.MinRimeApplication
 import com.minrime.ime.R
 import com.minrime.ime.data.AppContainer
 import com.minrime.ime.data.MinRimeSettings
+import com.minrime.ime.rime.ContextPredictMode
 import com.minrime.ime.rime.FuzzyRule
 import com.minrime.ime.rime.RimeEngineStatus
 import kotlinx.coroutines.flow.first
@@ -146,7 +150,7 @@ private fun SettingsScreen(
     LaunchedEffect(Unit) {
         val prefs = container.prefs.settingsFlow.first()
         if (container.rimeEngine.status.value is RimeEngineStatus.Uninitialized) {
-            container.rimeEngine.initialize(prefs.activeSchemaId, prefs.fuzzyPinyin)
+            container.rimeEngine.initialize(prefs.activeSchemaId, prefs.fuzzyPinyin, prefs.rimeFeatures)
         }
     }
 
@@ -163,7 +167,7 @@ private fun SettingsScreen(
             }
             stream.use { input ->
                 if (fileName.endsWith(".gram", ignoreCase = true)) {
-                    container.rimeEngine.importGramModel(input, fileName, settings.fuzzyPinyin)
+                    container.rimeEngine.importGramModel(input, fileName, settings.fuzzyPinyin, settings.rimeFeatures)
                         .onSuccess { model ->
                             snackbarHostState.showSnackbar(context.getString(R.string.msg_import_success, model))
                         }
@@ -173,7 +177,7 @@ private fun SettingsScreen(
                             )
                         }
                 } else {
-                    container.rimeEngine.importDictionaryZip(input, settings.fuzzyPinyin)
+                    container.rimeEngine.importDictionaryZip(input, settings.fuzzyPinyin, settings.rimeFeatures)
                         .onSuccess { result ->
                             container.prefs.setActiveSchemaId(result.schemaId)
                             snackbarHostState.showSnackbar(
@@ -199,7 +203,7 @@ private fun SettingsScreen(
 
             SettingsActivity.ACTION_MANAGE_PHRASES -> {
                 onConsumeAction()
-                listState.animateScrollToItem(4)
+                listState.animateScrollToItem(5)
             }
         }
     }
@@ -353,7 +357,97 @@ private fun SettingsScreen(
                 }
             }
 
-            // 3. Optional Fuzzy Pinyin
+            // 3. Input Features (Emoji, Key Correction, Context Predict, Auto-Encode, Swipe Backspace)
+            item {
+                SettingsCard(title = stringResource(R.string.settings_section_features)) {
+                    FeatureToggleRow(
+                        title = stringResource(R.string.settings_feature_emoji),
+                        description = stringResource(R.string.settings_feature_emoji_desc),
+                        checked = settings.emojiSuggestionEnabled,
+                        onCheckedChange = { enabled ->
+                            scope.launch {
+                                container.prefs.setEmojiSuggestionEnabled(enabled)
+                                container.rimeEngine.applyFeatureOptions(
+                                    settings.rimeFeatures.copy(emojiSuggestion = enabled),
+                                )
+                            }
+                        },
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    FeatureToggleRow(
+                        title = stringResource(R.string.settings_feature_correction),
+                        description = stringResource(R.string.settings_feature_correction_desc),
+                        checked = settings.keyCorrectionEnabled,
+                        onCheckedChange = { enabled ->
+                            scope.launch {
+                                container.prefs.setKeyCorrectionEnabled(enabled)
+                                container.rimeEngine.applyFeatureOptions(
+                                    settings.rimeFeatures.copy(keyCorrection = enabled),
+                                )
+                            }
+                        },
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    FeatureToggleRow(
+                        title = stringResource(R.string.settings_feature_auto_encode),
+                        description = stringResource(R.string.settings_feature_auto_encode_desc),
+                        checked = settings.autoEncodeWordsEnabled,
+                        onCheckedChange = { enabled ->
+                            scope.launch {
+                                container.prefs.setAutoEncodeWordsEnabled(enabled)
+                                container.rimeEngine.applyFeatureOptions(
+                                    settings.rimeFeatures.copy(autoEncodeWords = enabled),
+                                )
+                            }
+                        },
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    FeatureToggleRow(
+                        title = stringResource(R.string.settings_feature_backspace_clear),
+                        description = stringResource(R.string.settings_feature_backspace_clear_desc),
+                        checked = settings.swipeBackspaceClearEnabled,
+                        onCheckedChange = { enabled ->
+                            scope.launch {
+                                container.prefs.setSwipeBackspaceClearEnabled(enabled)
+                            }
+                        },
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    HorizontalDivider(color = MinRimeColors.Divider)
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = stringResource(R.string.settings_feature_predict),
+                        color = MinRimeColors.TextPrimary,
+                        fontSize = 14.sp,
+                    )
+                    val predictDesc = when (settings.contextPredictMode) {
+                        ContextPredictMode.OFF -> stringResource(R.string.settings_feature_predict_desc_off)
+                        ContextPredictMode.REORDER -> stringResource(R.string.settings_feature_predict_desc_reorder)
+                        ContextPredictMode.POST -> stringResource(R.string.settings_feature_predict_desc_post)
+                    }
+                    Text(
+                        text = predictDesc,
+                        color = MinRimeColors.TextSecondary,
+                        fontSize = 12.sp,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    ContextPredictSelector(
+                        selected = settings.contextPredictMode,
+                        onSelect = { mode ->
+                            if (mode != settings.contextPredictMode) {
+                                scope.launch {
+                                    container.prefs.setContextPredictMode(mode)
+                                    container.rimeEngine.applyFeatureOptions(
+                                        settings.rimeFeatures.copy(contextPredictMode = mode),
+                                    )
+                                }
+                            }
+                        },
+                    )
+                }
+            }
+
+            // 4. Optional Fuzzy Pinyin
             item {
                 SettingsCard(title = stringResource(R.string.settings_section_fuzzy)) {
                     Row(
@@ -526,6 +620,91 @@ private fun darkTextFieldColors() = OutlinedTextFieldDefaults.colors(
     unfocusedBorderColor = MinRimeColors.SwitchOffBorder,
     cursorColor = MinRimeColors.Accent,
 )
+
+@Composable
+private fun FeatureToggleRow(
+    title: String,
+    description: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 10.dp),
+        ) {
+            Text(
+                text = title,
+                color = MinRimeColors.TextPrimary,
+                fontSize = 14.sp,
+            )
+            Text(
+                text = description,
+                color = MinRimeColors.TextSecondary,
+                fontSize = 12.sp,
+            )
+        }
+        MinRimeSwitch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+        )
+    }
+}
+
+@Composable
+private fun ContextPredictSelector(
+    selected: ContextPredictMode,
+    onSelect: (ContextPredictMode) -> Unit,
+) {
+    val options = listOf(
+        ContextPredictMode.OFF to stringResource(R.string.settings_feature_predict_off),
+        ContextPredictMode.REORDER to stringResource(R.string.settings_feature_predict_reorder),
+        ContextPredictMode.POST to stringResource(R.string.settings_feature_predict_post),
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(MinRimeColors.SwitchOffTrack)
+            .border(1.dp, MinRimeColors.SwitchOffBorder, RoundedCornerShape(10.dp))
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        options.forEach { (mode, label) ->
+            val active = mode == selected
+            val shape = RoundedCornerShape(8.dp)
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(34.dp)
+                    .clip(shape)
+                    .background(if (active) MinRimeColors.ToggleActiveBg else Color.Transparent)
+                    .then(
+                        if (active) {
+                            Modifier.border(1.dp, MinRimeColors.ToggleActiveBorder, shape)
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .clickable { onSelect(mode) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = label,
+                    color = if (active) Color.White else MinRimeColors.IconIdle,
+                    fontSize = 12.5.sp,
+                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
 
 @Composable
 private fun SettingsCard(
