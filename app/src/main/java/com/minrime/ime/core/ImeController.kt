@@ -44,9 +44,10 @@ class ImeController(
             inputClass == InputType.TYPE_CLASS_PHONE ||
             inputClass == InputType.TYPE_CLASS_DATETIME
 
+        // Align with fcitx5-android: do NOT treat TYPE_TEXT_VARIATION_VISIBLE_PASSWORD as password,
+        // because Flutter / terminal / remote-desktop editors commonly misuse it as NoSpellCheck.
         val forceEnglish = inputClass == InputType.TYPE_CLASS_TEXT && (
             variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
-                variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
                 variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD ||
                 variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS ||
                 variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS ||
@@ -69,9 +70,6 @@ class ImeController(
     }
 
     suspend fun onFinishInput() {
-        if (_state.value.composing) {
-            sink.finishComposingText()
-        }
         rime.flushUserData()
         _state.update {
             it.copy(
@@ -140,7 +138,11 @@ class ImeController(
                 sink.commitText(" ")
             }
         } else if (current.composing) {
-            val raw = current.preedit
+            val raw = if (current.lang == InputLang.PINYIN) {
+                current.preedit.replace(" ", "")
+            } else {
+                current.preedit
+            }
             val ctx = rime.clearComposition()
             if (raw.isNotEmpty()) {
                 sink.commitText(if (englishRime) "$raw " else raw)
@@ -183,18 +185,15 @@ class ImeController(
     suspend fun onEnter() {
         val current = _state.value
         if (current.composing) {
-            val raw = current.preedit
-            val ctx = rime.clearComposition()
-            if (raw.isNotEmpty()) {
-                sink.commitText(raw)
-            } else {
-                sink.finishComposingText()
-            }
-            applyContext(ctx)
+            commitRawPreeditIfComposing()
         } else {
             dismissPredictionIfActive()
             sink.performEnterAction(current.enterAction)
         }
+    }
+
+    suspend fun onCommitRawPreedit() {
+        commitRawPreeditIfComposing()
     }
 
     fun onShiftTap() {
@@ -385,7 +384,11 @@ class ImeController(
             dismissPredictionIfActive()
             return
         }
-        val raw = current.preedit
+        val raw = if (current.lang == InputLang.PINYIN) {
+            current.preedit.replace(" ", "")
+        } else {
+            current.preedit
+        }
         val ctx = rime.clearComposition()
         if (raw.isNotEmpty()) sink.commitText(raw)
         applyContext(ctx)
@@ -399,11 +402,9 @@ class ImeController(
     }
 
     private fun applyContext(context: RimeContext) {
-        if (context.composing && context.preedit.isNotEmpty()) {
-            sink.setComposingText(context.preedit)
-        } else {
-            sink.finishComposingText()
-        }
+        // Align with fcitx5-rime Android (PreeditMode::No): keep preedit inside MinRime's UI and
+        // only commit finalized text via commitText(). This guarantees compatibility with RustDesk,
+        // Flutter, SSH terminals, VNC, and games without any package blacklist.
         _state.update {
             it.copy(
                 composing = context.composing,

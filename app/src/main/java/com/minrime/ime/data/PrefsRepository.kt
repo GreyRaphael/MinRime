@@ -17,6 +17,16 @@ import kotlinx.coroutines.flow.map
 
 private val Context.minRimeDataStore by preferencesDataStore(name = "minrime_prefs")
 
+enum class PreeditPosition(val prefValue: String) {
+    INLINE_LEFT("inline_left"),
+    TOP_BAR("top_bar");
+
+    companion object {
+        fun fromPref(value: String?): PreeditPosition =
+            entries.firstOrNull { it.prefValue == value } ?: INLINE_LEFT
+    }
+}
+
 data class MinRimeSettings(
     val keyboardHeightDp: Int = DEFAULT_KEYBOARD_HEIGHT_DP,
     val fuzzyPinyin: FuzzyPinyinConfig = FuzzyPinyinConfig(),
@@ -27,6 +37,7 @@ data class MinRimeSettings(
     val contextPredictMode: ContextPredictMode = ContextPredictMode.OFF,
     val autoEncodeWordsEnabled: Boolean = false,
     val swipeBackspaceClearEnabled: Boolean = false,
+    val preeditPosition: PreeditPosition = PreeditPosition.INLINE_LEFT,
     val frequentEmojis: List<String> = SymbolEmojiData.DEFAULT_FREQUENT_EMOJIS,
     val frequentSymbols: List<String> = SymbolEmojiData.DEFAULT_COMMON_SYMBOLS,
 ) {
@@ -66,6 +77,7 @@ class PrefsRepository(context: Context) {
             contextPredictMode = ContextPredictMode.fromPref(prefs[KEY_CONTEXT_PREDICT_MODE]),
             autoEncodeWordsEnabled = prefs[KEY_AUTO_ENCODE_WORDS] ?: false,
             swipeBackspaceClearEnabled = prefs[KEY_SWIPE_BACKSPACE_CLEAR] ?: false,
+            preeditPosition = PreeditPosition.fromPref(prefs[KEY_PREEDIT_POSITION]),
             frequentEmojis = UsageRanking.rankedItems(
                 entries = emojiEntries,
                 defaults = SymbolEmojiData.DEFAULT_FREQUENT_EMOJIS,
@@ -126,6 +138,10 @@ class PrefsRepository(context: Context) {
         dataStore.edit { it[KEY_SWIPE_BACKSPACE_CLEAR] = enabled }
     }
 
+    suspend fun setPreeditPosition(position: PreeditPosition) {
+        dataStore.edit { it[KEY_PREEDIT_POSITION] = position.prefValue }
+    }
+
     suspend fun recordEmojiUsage(emoji: String) {
         if (emoji.isBlank()) return
         dataStore.edit { prefs ->
@@ -157,6 +173,7 @@ class PrefsRepository(context: Context) {
         private val KEY_CONTEXT_PREDICT_MODE: Preferences.Key<String> = stringPreferencesKey("context_predict_mode")
         private val KEY_AUTO_ENCODE_WORDS: Preferences.Key<Boolean> = booleanPreferencesKey("auto_encode_words_enabled")
         private val KEY_SWIPE_BACKSPACE_CLEAR: Preferences.Key<Boolean> = booleanPreferencesKey("swipe_backspace_clear_enabled")
+        private val KEY_PREEDIT_POSITION: Preferences.Key<String> = stringPreferencesKey("preedit_position")
         private val KEY_EMOJI_USAGE: Preferences.Key<String> = stringPreferencesKey("emoji_usage_json")
         private val KEY_SYMBOL_USAGE: Preferences.Key<String> = stringPreferencesKey("symbol_usage_json")
     }

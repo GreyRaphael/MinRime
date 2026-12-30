@@ -389,4 +389,43 @@ class ImeControllerTest {
         // Smart-spacing schema manages its own leading spacing, so no extra trailing " " is appended.
         assertEquals(listOf("h"), sink.committed)
     }
+
+    @Test
+    fun neverCallsSetComposingTextAndAllowsVisiblePasswordPinyinForRemoteDesktopCompat() = runTest {
+        val rime = FakeRime()
+        val sink = FakeSink()
+        val ctrl = ImeController(rime, sink)
+
+        // Editors like RustDesk/Flutter/terminals may send TYPE_TEXT_VARIATION_VISIBLE_PASSWORD.
+        ctrl.onStartInput(
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+            EditorInfo.IME_ACTION_NONE,
+        )
+        assertEquals(InputLang.PINYIN, ctrl.state.value.lang)
+
+        // Typing pinyin must NOT leak preedit via setComposingText(); only final selection commits.
+        "nihao".forEach { ctrl.onPrimaryLetter(it) }
+        assertTrue(sink.composing.isEmpty())
+        assertTrue(sink.committed.isEmpty())
+        assertEquals("nihao", ctrl.state.value.preedit)
+
+        ctrl.onSelectCandidate(0)
+        assertTrue(sink.composing.isEmpty())
+        assertEquals(listOf("你好"), sink.committed)
+
+        // Tapping preedit pill commits raw letters without Rime syllable spaces.
+        val spacedRime = object : RimeBackend by rime {
+            override suspend fun processKey(keycode: Int, mask: Int): RimeKeyResult {
+                return RimeKeyResult(
+                    handled = true,
+                    context = RimeContext(composing = true, preedit = "gi t hu b", candidates = listOf(RimeCandidate("给"))),
+                )
+            }
+        }
+        val ctrl2 = ImeController(spacedRime, sink)
+        ctrl2.onPrimaryLetter('g')
+        ctrl2.onCommitRawPreedit()
+        assertEquals("github", sink.committed.last())
+        assertFalse(ctrl2.state.value.composing)
+    }
 }
