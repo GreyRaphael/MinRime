@@ -51,21 +51,15 @@ private val CompactLineHeightStyle = LineHeightStyle(
     trim = LineHeightStyle.Trim.Both,
 )
 
-private val PreeditTextStyle = TextStyle(
-    fontSize = 11.5.sp,
-    lineHeight = 13.sp,
-    lineHeightStyle = CompactLineHeightStyle,
-)
-
 private val CandidateCommentTextStyle = TextStyle(
     fontSize = 9.5.sp,
-    lineHeight = 10.5.sp,
+    lineHeight = 11.sp,
     lineHeightStyle = CompactLineHeightStyle,
 )
 
 private val CandidateWordTextStyle = TextStyle(
-    fontSize = 15.5.sp,
-    lineHeight = 17.5.sp,
+    fontSize = 16.sp,
+    lineHeight = 18.sp,
     lineHeightStyle = CompactLineHeightStyle,
 )
 
@@ -86,21 +80,10 @@ fun ToolbarAndCandidateBar(
             .fillMaxWidth()
             .background(MinRimeColors.BgToolbar),
     ) {
-        if (state.composing && state.preedit.isNotEmpty()) {
-            Text(
-                text = state.preedit,
-                color = MinRimeColors.Accent,
-                style = PreeditTextStyle,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 12.dp, end = 12.dp, top = 3.dp, bottom = 0.dp),
-            )
-        }
-
         Box(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(46.dp),
             contentAlignment = Alignment.Center,
         ) {
             when {
@@ -231,12 +214,11 @@ private fun CandidateStrip(
     onToggleExpand: () -> Unit,
 ) {
     val anyHasComment = candidates.any { it.comment.isNotBlank() }
-    val stripHeight = if (anyHasComment) 36.dp else 32.dp
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(stripHeight),
+            .height(46.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         LazyRow(
@@ -260,8 +242,8 @@ private fun CandidateStrip(
                         .padding(
                             start = 9.dp,
                             end = 9.dp,
-                            top = 1.dp,
-                            bottom = if (anyHasComment) 3.dp else 1.dp,
+                            top = 4.dp,
+                            bottom = if (anyHasComment) 6.dp else 4.dp,
                         ),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = if (anyHasComment) Arrangement.Bottom else Arrangement.Center,
@@ -278,7 +260,7 @@ private fun CandidateStrip(
                             maxLines = 1,
                             softWrap = false,
                         )
-                        Spacer(Modifier.height(1.dp))
+                        Spacer(Modifier.height(2.dp))
                     }
                     Text(
                         text = candidate.text,
@@ -294,7 +276,7 @@ private fun CandidateStrip(
 
         Box(
             modifier = Modifier
-                .size(width = 42.dp, height = stripHeight)
+                .size(width = 44.dp, height = 40.dp)
                 .clip(RoundedCornerShape(8.dp))
                 .clickable(onClick = onToggleExpand),
             contentAlignment = Alignment.Center,
@@ -307,7 +289,7 @@ private fun CandidateStrip(
                     if (expanded) R.string.cd_collapse_candidates else R.string.cd_expand_candidates,
                 ),
                 tint = MinRimeColors.IconIdle,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(21.dp),
             )
         }
     }
