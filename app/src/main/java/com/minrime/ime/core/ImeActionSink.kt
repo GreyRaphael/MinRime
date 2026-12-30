@@ -15,5 +15,5 @@ interface ImeActionSink {
     fun performEnterAction(action: EnterAction)
     fun hideKeyboard()
     fun showInputMethodPicker()
-    fun openSettingsActivity()
+    fun openSettingsActivity(action: String? = null)
 }

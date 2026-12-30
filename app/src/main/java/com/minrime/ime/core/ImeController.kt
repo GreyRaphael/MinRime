@@ -281,8 +281,8 @@ class ImeController(
         sink.showInputMethodPicker()
     }
 
-    fun onOpenFullSettings() {
-        sink.openSettingsActivity()
+    fun onOpenFullSettings(action: String? = null) {
+        sink.openSettingsActivity(action)
     }
 
     private suspend fun commitComposingBeforeDirectText() {

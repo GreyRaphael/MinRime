@@ -213,9 +213,12 @@ class MinRimeService :
         getSystemService(InputMethodManager::class.java)?.showInputMethodPicker()
     }
 
-    override fun openSettingsActivity() {
+    override fun openSettingsActivity(action: String?) {
         val intent = Intent(this, SettingsActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (!action.isNullOrBlank()) {
+                putExtra(SettingsActivity.EXTRA_ACTION, action)
+            }
         }
         startActivity(intent)
     }

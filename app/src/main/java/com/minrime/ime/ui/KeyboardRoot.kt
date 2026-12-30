@@ -1,16 +1,13 @@
 package com.minrime.ime.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -32,6 +29,7 @@ fun KeyboardRoot(
     val settings by container.prefs.settingsFlow.collectAsState(initial = MinRimeSettings())
     val phrases by container.phrases.phrases.collectAsState()
     val clipboardItems by container.clipboard.history.collectAsState()
+    val rimeStatus by container.rimeEngine.status.collectAsState()
 
     MinRimeTheme {
         Column(
@@ -107,7 +105,9 @@ fun KeyboardRoot(
                         phrases = phrases,
                         onSelectPhrase = { phrase -> controller.onDirectCommit(phrase) },
                         onDeletePhrase = { idx -> container.phrases.deleteAt(idx) },
-                        onOpenAddPhrase = { controller.onOpenFullSettings() },
+                        onOpenAddPhrase = {
+                            controller.onOpenFullSettings(SettingsActivity.ACTION_MANAGE_PHRASES)
+                        },
                         onBack = { controller.backToQwerty() },
                     )
                 }
@@ -136,17 +136,28 @@ fun KeyboardRoot(
                     )
                 }
 
-                else -> {
-                    // QuickSettingsPanel implemented in Batch 6
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(settings.keyboardHeightDp.dp)
-                            .background(MinRimeColors.BgKeyboard),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(text = "Settings", color = MinRimeColors.TextSecondary)
-                    }
+                uiState.panel == ActivePanel.SETTINGS -> {
+                    QuickSettingsPanel(
+                        heightDp = settings.keyboardHeightDp,
+                        settings = settings,
+                        rimeStatus = rimeStatus,
+                        onHeightChange = { dp -> scope.launch { container.prefs.setKeyboardHeightDp(dp) } },
+                        onToggleFuzzy = { enabled ->
+                            scope.launch {
+                                container.prefs.setFuzzyEnabled(enabled)
+                                container.rimeEngine.applyFuzzyPinyin(
+                                    settings.fuzzyPinyin.copy(enabled = enabled),
+                                )
+                            }
+                        },
+                        onImportDictionary = {
+                            controller.onOpenFullSettings(SettingsActivity.ACTION_IMPORT_DICT)
+                        },
+                        onSwitchSystemIme = { controller.onSwitchSystemIme() },
+                        onRedeploy = { scope.launch { container.rimeEngine.deploy() } },
+                        onOpenFullSettings = { controller.onOpenFullSettings() },
+                        onBack = { controller.backToQwerty() },
+                    )
                 }
             }
         }

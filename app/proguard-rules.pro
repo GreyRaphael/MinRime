@@ -1,6 +1,8 @@
 -keep class com.minrime.ime.rime.RimeNative { *; }
--keep class com.minrime.ime.rime.RimeContextPayload { *; }
--keep class com.minrime.ime.rime.RimeContextPayload$* { *; }
--keep class com.minrime.ime.rime.RimeCandidatePayload { *; }
--keep class com.minrime.ime.rime.RimeCandidatePayload$* { *; }
+-keep class com.minrime.ime.rime.RimeContext { *; }
+-keep class com.minrime.ime.rime.RimeContext$* { *; }
+-keep class com.minrime.ime.rime.RimeCandidate { *; }
+-keep class com.minrime.ime.rime.RimeCandidate$* { *; }
+-keep class com.minrime.ime.rime.RimeSchemaInfo { *; }
+-keep class com.minrime.ime.rime.RimeSchemaInfo$* { *; }
 -keepattributes *Annotation*

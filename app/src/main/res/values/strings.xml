@@ -13,7 +13,6 @@
     <string name="cd_hide_keyboard">Hide Keyboard</string>
     <string name="cd_expand_candidates">Expand Candidates</string>
     <string name="cd_collapse_candidates">Collapse Candidates</string>
-    <string name="cd_back">Back</string>
     <string name="cd_delete">Delete</string>
 
     <!-- Main Keyboard Labels -->
@@ -63,7 +62,6 @@
     <string name="emoji_cat_symbols">Symbols</string>
 
     <!-- Phrases & Clipboard -->
-    <string name="phrases_title">Phrases</string>
     <string name="phrases_add">Add</string>
     <string name="phrases_add_hint">Enter phrase text…</string>
     <string name="phrases_empty">No phrases yet</string>
@@ -91,7 +89,6 @@
     <string name="settings_fuzzy_enable">Enable Fuzzy Pinyin</string>
     <string name="settings_fuzzy_desc">Relax initials/finals such as z↔zh, c↔ch, s↔sh, an↔ang</string>
     <string name="settings_section_user_dict">User Dictionary</string>
-    <string name="settings_custom_phrases">Custom Phrases</string>
     <string name="settings_custom_word_hint">Phrase (e.g. 你好)</string>
     <string name="settings_custom_code_hint">Pinyin code (e.g. ni hao)</string>
     <string name="settings_export_user_dict">Export User Dictionary Backup</string>
@@ -101,9 +98,7 @@
     <!-- Actions & Feedback -->
     <string name="action_add">Add</string>
     <string name="action_cancel">Cancel</string>
-    <string name="action_save">Save</string>
     <string name="action_delete">Delete</string>
-    <string name="action_confirm">Confirm</string>
     <string name="msg_delete_candidate">Remove "%1$s" from user dictionary?</string>
     <string name="msg_import_success">Imported and deployed: %1$s</string>
     <string name="msg_import_failed">Import failed: %1$s</string>

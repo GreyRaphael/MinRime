@@ -45,7 +45,7 @@ class ImeControllerTest {
         override fun performEnterAction(action: EnterAction) { enterActions += action }
         override fun hideKeyboard() { hiddenCount++ }
         override fun showInputMethodPicker() {}
-        override fun openSettingsActivity() {}
+        override fun openSettingsActivity(action: String?) {}
     }
 
     private class FakeRime : RimeBackend {
