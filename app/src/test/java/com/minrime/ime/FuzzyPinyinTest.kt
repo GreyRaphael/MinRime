@@ -32,5 +32,23 @@ class FuzzyPinyinTest {
         )
         assertFalse(yaml.contains("speller/algebra/+:"))
         assertTrue(yaml.contains("translator/enable_user_dict: true"))
+        assertTrue(yaml.contains("translator/spelling_hints: 8"))
+    }
+
+    @Test
+    fun configuresSchemaAwareCommentsForWanxiangAndRimeIce() {
+        val wanxiangYaml = FuzzyPinyinPatchWriter.buildPatchYaml(
+            fuzzy = FuzzyPinyinConfig(enabled = false),
+            schemaId = "wanxiang_lite",
+        )
+        assertTrue(wanxiangYaml.contains("super_comment/candidate_length: 8"))
+        assertFalse(wanxiangYaml.contains("translator/spelling_hints:"))
+
+        val rimeIceYaml = FuzzyPinyinPatchWriter.buildPatchYaml(
+            fuzzy = FuzzyPinyinConfig(enabled = false),
+            schemaId = "rime_ice",
+        )
+        assertTrue(rimeIceYaml.contains("translator/spelling_hints: 8"))
+        assertTrue(rimeIceYaml.contains("translator/keep_comments: true"))
     }
 }

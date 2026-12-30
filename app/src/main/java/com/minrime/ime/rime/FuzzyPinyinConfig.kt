@@ -96,19 +96,36 @@ object FuzzyPinyinPatchWriter {
     ) {
         if (schemaId.isBlank()) return
         val file = File(userDir, "$schemaId.custom.yaml")
-        val content = buildPatchYaml(fuzzy, grammarModelName)
-        file.writeText(content, Charsets.UTF_8)
+        val content = buildPatchYaml(fuzzy, grammarModelName, schemaId)
+        if (!file.isFile || file.readText(Charsets.UTF_8) != content) {
+            file.writeText(content, Charsets.UTF_8)
+        }
     }
 
     fun buildPatchYaml(
         fuzzy: FuzzyPinyinConfig,
         grammarModelName: String? = null,
+        schemaId: String = "",
     ): String = buildString {
         appendLine("# Auto-managed by MinRime")
         appendLine("patch:")
         appendLine("  translator/enable_user_dict: true")
         appendLine("  translator/enable_sentence: true")
         appendLine("  translator/enable_encoder: true")
+        when {
+            schemaId.startsWith("wanxiang") -> {
+                // Wanxiang already enables spelling_hints + always_show_comments; raise max word
+                // length so multi-char candidates (e.g. 说话) display pinyin/tone hints too.
+                appendLine("  super_comment/candidate_length: 8")
+            }
+            schemaId == "rime_ice" || schemaId == "rime_frost" -> {
+                appendLine("  translator/spelling_hints: 8")
+                appendLine("  translator/keep_comments: true")
+            }
+            else -> {
+                appendLine("  translator/spelling_hints: 8")
+            }
+        }
         if (!grammarModelName.isNullOrBlank()) {
             appendLine("  grammar/language: $grammarModelName")
         }

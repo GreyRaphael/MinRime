@@ -218,10 +218,9 @@ class RimeEngine(context: Context) : RimeBackend {
         if (!defaultCustom.exists()) {
             DictImporter.writeDefaultCustomYaml(userDir, schemaId)
         }
-        val schemaCustom = File(userDir, "$schemaId.custom.yaml")
-        if (!schemaCustom.exists()) {
-            FuzzyPinyinPatchWriter.writeSchemaPatch(userDir, schemaId, fuzzy, findInstalledGramName())
-        }
+        // Only writes when missing or content differs, so existing installs pick up patch updates
+        // cleanly without triggering unnecessary redeploys on normal startups.
+        FuzzyPinyinPatchWriter.writeSchemaPatch(userDir, schemaId, fuzzy, findInstalledGramName())
     }
 
     private fun findInstalledGramName(): String? =
@@ -263,6 +262,7 @@ class RimeEngine(context: Context) : RimeBackend {
 
         val currentId = RimeNative.nativeGetCurrentSchema(sid).orEmpty().ifBlank { preferredSchemaId }
         activeSchemaId = currentId
+        applyCommentOptionsForSchema(sid, currentId)
         val schemas = runCatching {
             json.decodeFromString<List<RimeSchemaInfo>>(RimeNative.nativeGetSchemaListJson())
         }.getOrDefault(emptyList())
@@ -271,6 +271,21 @@ class RimeEngine(context: Context) : RimeBackend {
             DictPruner.cleanupCompiledDictSources(userDir, currentId)
         }
         _status.value = RimeEngineStatus.Ready(currentId, schemaName)
+    }
+
+    private fun applyCommentOptionsForSchema(sid: Long, schemaId: String) {
+        when {
+            schemaId == "wanxiang_lite" -> {
+                RimeNative.nativeSetOption(sid, "comment_off", false)
+                RimeNative.nativeSetOption(sid, "toneless_hint", true)
+            }
+            schemaId.startsWith("wanxiang") -> {
+                // Toned Wanxiang schemas (e.g. rime-wanxiang-base / pro) expose real word-level tones.
+                RimeNative.nativeSetOption(sid, "comment_off", false)
+                RimeNative.nativeSetOption(sid, "toneless_hint", false)
+                RimeNative.nativeSetOption(sid, "tone_hint", true)
+            }
+        }
     }
 
     private fun destroyCurrentSession() {
