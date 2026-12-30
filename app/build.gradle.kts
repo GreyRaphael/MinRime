@@ -15,8 +15,8 @@ android {
         applicationId = "com.minrime.ime"
         minSdk = 36
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.1.1"
+        versionCode = 3
+        versionName = "0.1.2"
 
         ndk {
             abiFilters += "arm64-v8a"
@@ -28,6 +28,9 @@ android {
         if (!keystorePath.isNullOrBlank() && file(keystorePath).exists()) {
             create("release") {
                 storeFile = file(keystorePath)
+                if (keystorePath.endsWith(".p12", ignoreCase = true)) {
+                    storeType = "PKCS12"
+                }
                 storePassword = System.getenv("KEYSTORE_PASSWORD") ?: ""
                 keyAlias = System.getenv("KEY_ALIAS") ?: ""
                 keyPassword = System.getenv("KEY_PASSWORD") ?: ""

@@ -58,8 +58,11 @@ jobs:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
           if [[ -n "$KEYSTORE_BASE64" ]]; then
-            echo "$KEYSTORE_BASE64" | base64 --decode > /tmp/release.jks
-            echo "KEYSTORE_PATH=/tmp/release.jks" >> "$GITHUB_ENV"
+            echo "$KEYSTORE_BASE64" | base64 --decode > /tmp/release.p12
+            echo "KEYSTORE_PATH=/tmp/release.p12" >> "$GITHUB_ENV"
+            echo "Signing Release APK with persistent PKCS12 keystore."
+          else
+            echo "No release keystore secret configured; falling back to debug keystore."
           fi
 
       - name: Assemble Release APK (arm64-v8a)
