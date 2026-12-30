@@ -296,6 +296,9 @@ object DictPruner {
         val queue = ArrayDeque<String>()
         queue.add(primarySchemaId)
         visited.add(primarySchemaId)
+        DictImporter.detectEnglishSchema(userDir)?.let { eng ->
+            if (visited.add(eng)) queue.add(eng)
+        }
 
         while (queue.isNotEmpty()) {
             val id = queue.removeFirst()

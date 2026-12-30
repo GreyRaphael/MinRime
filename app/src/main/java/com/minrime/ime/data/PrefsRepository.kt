@@ -21,6 +21,7 @@ data class MinRimeSettings(
     val keyboardHeightDp: Int = DEFAULT_KEYBOARD_HEIGHT_DP,
     val fuzzyPinyin: FuzzyPinyinConfig = FuzzyPinyinConfig(),
     val activeSchemaId: String = "",
+    val englishCandidatesEnabled: Boolean = true,
     val emojiSuggestionEnabled: Boolean = true,
     val keyCorrectionEnabled: Boolean = false,
     val contextPredictMode: ContextPredictMode = ContextPredictMode.OFF,
@@ -59,6 +60,7 @@ class PrefsRepository(context: Context) {
                 ruleIds = prefs[KEY_FUZZY_RULES] ?: FuzzyRule.DEFAULT_RULE_IDS,
             ),
             activeSchemaId = prefs[KEY_ACTIVE_SCHEMA] ?: "",
+            englishCandidatesEnabled = prefs[KEY_ENGLISH_CANDIDATES] ?: true,
             emojiSuggestionEnabled = prefs[KEY_EMOJI_SUGGESTION] ?: true,
             keyCorrectionEnabled = prefs[KEY_KEY_CORRECTION] ?: false,
             contextPredictMode = ContextPredictMode.fromPref(prefs[KEY_CONTEXT_PREDICT_MODE]),
@@ -98,6 +100,10 @@ class PrefsRepository(context: Context) {
 
     suspend fun setActiveSchemaId(schemaId: String) {
         dataStore.edit { it[KEY_ACTIVE_SCHEMA] = schemaId }
+    }
+
+    suspend fun setEnglishCandidatesEnabled(enabled: Boolean) {
+        dataStore.edit { it[KEY_ENGLISH_CANDIDATES] = enabled }
     }
 
     suspend fun setEmojiSuggestionEnabled(enabled: Boolean) {
@@ -145,6 +151,7 @@ class PrefsRepository(context: Context) {
         private val KEY_FUZZY_ENABLED: Preferences.Key<Boolean> = booleanPreferencesKey("fuzzy_enabled")
         private val KEY_FUZZY_RULES: Preferences.Key<Set<String>> = stringSetPreferencesKey("fuzzy_rules")
         private val KEY_ACTIVE_SCHEMA: Preferences.Key<String> = stringPreferencesKey("active_schema_id")
+        private val KEY_ENGLISH_CANDIDATES: Preferences.Key<Boolean> = booleanPreferencesKey("english_candidates_enabled")
         private val KEY_EMOJI_SUGGESTION: Preferences.Key<Boolean> = booleanPreferencesKey("emoji_suggestion_enabled")
         private val KEY_KEY_CORRECTION: Preferences.Key<Boolean> = booleanPreferencesKey("key_correction_enabled")
         private val KEY_CONTEXT_PREDICT_MODE: Preferences.Key<String> = stringPreferencesKey("context_predict_mode")

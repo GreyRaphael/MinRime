@@ -23,6 +23,17 @@ class ImeController(
     val state: StateFlow<ImeUiState> = _state.asStateFlow()
 
     private var preferredLang: InputLang = InputLang.PINYIN
+    private var englishCandidatesEnabled: Boolean = true
+    private var forceDirectEnglish: Boolean = false
+
+    suspend fun setEnglishCandidatesEnabled(enabled: Boolean) {
+        if (englishCandidatesEnabled == enabled) return
+        englishCandidatesEnabled = enabled
+        if (!enabled && _state.value.lang == InputLang.ENGLISH) {
+            commitRawPreeditIfComposing()
+        }
+        syncRimeInputMode()
+    }
 
     suspend fun onStartInput(inputType: Int, imeOptions: Int) {
         val enterAction = resolveEnterAction(imeOptions)
@@ -42,11 +53,11 @@ class ImeController(
                 variation == InputType.TYPE_TEXT_VARIATION_URI
             )
 
+        forceDirectEnglish = forceEnglish
         val targetLang = if (forceEnglish) InputLang.ENGLISH else preferredLang
         val targetPanel = if (forceNumber) ActivePanel.NUMBER else ActivePanel.QWERTY
 
         rime.clearComposition()
-        rime.setAsciiMode(targetLang == InputLang.ENGLISH)
 
         _state.value = ImeUiState(
             panel = targetPanel,
@@ -54,6 +65,7 @@ class ImeController(
             shift = ShiftState.OFF,
             enterAction = enterAction,
         )
+        syncRimeInputMode()
     }
 
     suspend fun onFinishInput() {
@@ -78,9 +90,9 @@ class ImeController(
         val uppercase = current.shift != ShiftState.OFF
         val charToSend = if (uppercase) letter.uppercaseChar() else letter.lowercaseChar()
 
-        val useRime = current.lang == InputLang.PINYIN &&
-            rime.isReady &&
-            current.shift != ShiftState.CAPS_LOCK
+        val useRime = rime.isReady &&
+            current.shift != ShiftState.CAPS_LOCK &&
+            (current.lang == InputLang.PINYIN || shouldUseRimeEnglish())
 
         if (useRime) {
             val result = rime.processKey(charToSend.code)
@@ -116,12 +128,23 @@ class ImeController(
 
     suspend fun onSpace() {
         val current = _state.value
+        val englishRime = shouldUseRimeEnglish()
         if (current.composing && current.candidates.isNotEmpty()) {
-            onSelectCandidate(0)
+            val result = rime.selectCandidate(0)
+            applyRimeResult(result.commitText, result.context)
+            if (englishRime &&
+                !rime.englishSchemaProvidesSmartSpacing &&
+                !result.commitText.isNullOrEmpty() &&
+                !result.commitText.endsWith(" ")
+            ) {
+                sink.commitText(" ")
+            }
         } else if (current.composing) {
             val raw = current.preedit
             val ctx = rime.clearComposition()
-            if (raw.isNotEmpty()) sink.commitText(raw)
+            if (raw.isNotEmpty()) {
+                sink.commitText(if (englishRime) "$raw " else raw)
+            }
             applyContext(ctx)
         } else {
             dismissPredictionIfActive()
@@ -203,7 +226,6 @@ class ImeController(
             InputLang.PINYIN
         }
         preferredLang = nextLang
-        rime.setAsciiMode(nextLang == InputLang.ENGLISH)
         _state.update {
             it.copy(
                 lang = nextLang,
@@ -211,11 +233,20 @@ class ImeController(
                 candidatesExpanded = false,
             )
         }
+        syncRimeInputMode()
     }
 
     suspend fun onSelectCandidate(index: Int) {
+        val englishRime = shouldUseRimeEnglish()
         val result = rime.selectCandidate(index)
         applyRimeResult(result.commitText, result.context)
+        if (englishRime &&
+            !rime.englishSchemaProvidesSmartSpacing &&
+            !result.commitText.isNullOrEmpty() &&
+            !result.commitText.endsWith(" ")
+        ) {
+            sink.commitText(" ")
+        }
     }
 
     fun requestDeleteCandidate(index: Int, text: String) {
@@ -303,6 +334,19 @@ class ImeController(
 
     fun onOpenFullSettings(action: String? = null) {
         sink.openSettingsActivity(action)
+    }
+
+    private fun shouldUseRimeEnglish(): Boolean =
+        _state.value.lang == InputLang.ENGLISH &&
+            englishCandidatesEnabled &&
+            !forceDirectEnglish &&
+            rime.isReady &&
+            rime.hasEnglishSchema
+
+    private suspend fun syncRimeInputMode() {
+        val useEnglishSchema = shouldUseRimeEnglish()
+        val asciiDirect = _state.value.lang == InputLang.ENGLISH && !useEnglishSchema
+        rime.setInputMode(useEnglishSchema = useEnglishSchema, asciiDirect = asciiDirect)
     }
 
     private fun ImeUiState.hasPredictionOnly(): Boolean = !composing && candidates.isNotEmpty()

@@ -43,10 +43,12 @@ sealed interface RimeEngineStatus {
  */
 interface RimeBackend {
     val isReady: Boolean
+    val hasEnglishSchema: Boolean get() = false
+    val englishSchemaProvidesSmartSpacing: Boolean get() = false
     suspend fun processKey(keycode: Int, mask: Int = 0): RimeKeyResult
     suspend fun selectCandidate(index: Int): RimeKeyResult
     suspend fun deleteCandidate(index: Int): RimeContext
     suspend fun clearComposition(): RimeContext
-    suspend fun setAsciiMode(ascii: Boolean)
+    suspend fun setInputMode(useEnglishSchema: Boolean, asciiDirect: Boolean)
     suspend fun flushUserData()
 }

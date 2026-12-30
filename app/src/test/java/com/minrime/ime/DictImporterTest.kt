@@ -59,6 +59,7 @@ class DictImporterTest {
 
         val defaultCustom = File(userDir, "default.custom.yaml").readText()
         assertTrue(defaultCustom.contains("- schema: wanxiang_lite"))
+        assertTrue(defaultCustom.contains("- schema: wanxiang_english"))
 
         val schemaCustom = File(userDir, "wanxiang_lite.custom.yaml").readText()
         assertTrue(schemaCustom.contains("derive/^z([^h])/zh\$1/"))
@@ -76,6 +77,9 @@ class DictImporterTest {
         )
         val result = DictImporter.importZip(ByteArrayInputStream(zipBytes), userDir)
         assertEquals("rime_ice", result.schemaId)
+        val defaultCustom = File(userDir, "default.custom.yaml").readText()
+        assertTrue(defaultCustom.contains("- schema: rime_ice"))
+        assertTrue(defaultCustom.contains("- schema: melt_eng"))
     }
 
     @Test

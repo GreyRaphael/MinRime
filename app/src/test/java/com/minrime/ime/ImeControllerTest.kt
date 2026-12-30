@@ -48,10 +48,14 @@ class ImeControllerTest {
         override fun openSettingsActivity(action: String?) {}
     }
 
-    private class FakeRime : RimeBackend {
+    private class FakeRime(
+        override val hasEnglishSchema: Boolean = false,
+        override val englishSchemaProvidesSmartSpacing: Boolean = false,
+    ) : RimeBackend {
         override var isReady: Boolean = true
         var buffer = StringBuilder()
-        var asciiMode = false
+        var useEnglishSchema = false
+        var asciiDirect = false
         val deletedIndices = mutableListOf<Int>()
 
         override suspend fun processKey(keycode: Int, mask: Int): RimeKeyResult {
@@ -79,8 +83,9 @@ class ImeControllerTest {
             return RimeContext()
         }
 
-        override suspend fun setAsciiMode(ascii: Boolean) {
-            asciiMode = ascii
+        override suspend fun setInputMode(useEnglishSchema: Boolean, asciiDirect: Boolean) {
+            this.useEnglishSchema = useEnglishSchema
+            this.asciiDirect = asciiDirect
         }
 
         override suspend fun flushUserData() {
@@ -286,7 +291,7 @@ class ImeControllerTest {
                 predictions = emptyList()
                 return RimeContext()
             }
-            override suspend fun setAsciiMode(ascii: Boolean) {}
+            override suspend fun setInputMode(useEnglishSchema: Boolean, asciiDirect: Boolean) {}
             override suspend fun flushUserData() {}
         }
 
@@ -325,5 +330,63 @@ class ImeControllerTest {
         ctrl.onSelectCandidate(0)
         assertEquals("晚上", sink.committed.last())
         assertTrue(ctrl.state.value.candidates.isEmpty())
+    }
+
+    @Test
+    fun englishCandidatesUseRimeSchemaWhenEnabledAndBypassOnPasswordOrToggleOff() = runTest {
+        val rime = FakeRime(hasEnglishSchema = true, englishSchemaProvidesSmartSpacing = false)
+        val sink = FakeSink()
+        val ctrl = ImeController(rime, sink)
+
+        // Normal text field -> switch to English -> uses English Rime schema for candidates.
+        ctrl.onStartInput(InputType.TYPE_CLASS_TEXT, EditorInfo.IME_ACTION_NONE)
+        ctrl.onToggleLanguage()
+        assertEquals(InputLang.ENGLISH, ctrl.state.value.lang)
+        assertTrue(rime.useEnglishSchema)
+        assertFalse(rime.asciiDirect)
+
+        ctrl.onPrimaryLetter('h')
+        ctrl.onPrimaryLetter('i')
+        assertTrue(ctrl.state.value.composing)
+        assertEquals("hi", ctrl.state.value.preedit)
+
+        // Space commits candidate + trailing space for non-smart-spacing schemas (melt_eng).
+        ctrl.onSpace()
+        assertEquals(listOf("hi", " "), sink.committed)
+
+        // Turning English candidates OFF immediately switches to direct ASCII.
+        ctrl.setEnglishCandidatesEnabled(false)
+        assertFalse(rime.useEnglishSchema)
+        assertTrue(rime.asciiDirect)
+        ctrl.onPrimaryLetter('x')
+        assertEquals("x", sink.committed.last())
+        assertFalse(ctrl.state.value.composing)
+
+        // Re-enable English candidates, then focus a password field -> must stay direct ASCII!
+        ctrl.setEnglishCandidatesEnabled(true)
+        ctrl.onStartInput(
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,
+            EditorInfo.IME_ACTION_DONE,
+        )
+        assertFalse(rime.useEnglishSchema)
+        assertTrue(rime.asciiDirect)
+        ctrl.onPrimaryLetter('p')
+        assertEquals("p", sink.committed.last())
+        assertFalse(ctrl.state.value.composing)
+    }
+
+    @Test
+    fun wanxiangSmartSpacingEnglishSchemaDoesNotDoubleAppendSpace() = runTest {
+        val rime = FakeRime(hasEnglishSchema = true, englishSchemaProvidesSmartSpacing = true)
+        val sink = FakeSink()
+        val ctrl = ImeController(rime, sink)
+
+        ctrl.onStartInput(InputType.TYPE_CLASS_TEXT, EditorInfo.IME_ACTION_NONE)
+        ctrl.onToggleLanguage()
+        ctrl.onPrimaryLetter('h')
+        ctrl.onSpace()
+
+        // Smart-spacing schema manages its own leading spacing, so no extra trailing " " is appended.
+        assertEquals(listOf("h"), sink.committed)
     }
 }

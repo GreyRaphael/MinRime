@@ -85,7 +85,11 @@ class MinRimeService :
 
         serviceScope.launch {
             val prefs = container.prefs.settingsFlow.first()
+            controller.setEnglishCandidatesEnabled(prefs.englishCandidatesEnabled)
             container.rimeEngine.initialize(prefs.activeSchemaId, prefs.fuzzyPinyin, prefs.rimeFeatures)
+            container.prefs.settingsFlow.collect { updated ->
+                controller.setEnglishCandidatesEnabled(updated.englishCandidatesEnabled)
+            }
         }
     }
 

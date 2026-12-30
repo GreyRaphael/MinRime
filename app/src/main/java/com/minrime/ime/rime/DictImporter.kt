@@ -29,6 +29,12 @@ object DictImporter {
         "luna_pinyin",
     )
 
+    private val PREFERRED_ENGLISH_SCHEMAS = listOf(
+        "wanxiang_english",
+        "melt_eng",
+        "easy_en",
+    )
+
     private val AUXILIARY_SCHEMA_PATTERNS = listOf(
         "_reverse", "_english", "_t9", "_abbrev", "_mixedcode", "_phrase",
         "radical_", "stroke", "wubi", "double_pinyin", "melt_eng", "easy_en",
@@ -93,6 +99,7 @@ object DictImporter {
 
             val schemaId = detectPrimaryFullPinyinSchema(payloadRoot)
                 ?: throw IllegalArgumentException("No supported Pinyin schema found in ZIP")
+            val englishSchemaId = detectEnglishSchema(payloadRoot)
 
             cleanOldSchemeFilesPreservingUserData(userDir)
             copyPreservingUserData(payloadRoot, userDir)
@@ -101,7 +108,7 @@ object DictImporter {
                 ?.firstOrNull { it.isFile && it.name.endsWith(".gram") }
                 ?.nameWithoutExtension
 
-            writeDefaultCustomYaml(userDir, schemaId)
+            writeDefaultCustomYaml(userDir, schemaId, englishSchemaId)
             FuzzyPinyinPatchWriter.writeSchemaPatch(userDir, schemaId, fuzzy, existingGram, features)
             DictPruner.pruneUnusedSchemasAndDicts(userDir, schemaId)
 
@@ -169,6 +176,15 @@ object DictImporter {
             ?: availableSchemas.sorted().first()
     }
 
+    internal fun detectEnglishSchema(root: File): String? {
+        val availableSchemas = root.listFiles()
+            ?.filter { it.isFile && it.name.endsWith(".schema.yaml") }
+            ?.map { it.name.removeSuffix(".schema.yaml") }
+            ?.toSet()
+            .orEmpty()
+        return PREFERRED_ENGLISH_SCHEMAS.firstOrNull { it in availableSchemas }
+    }
+
     private fun isProtectedUserEntry(name: String): Boolean {
         return name.endsWith(".userdb") ||
             name == "sync" ||
@@ -204,15 +220,24 @@ object DictImporter {
         }
     }
 
-    fun writeDefaultCustomYaml(userDir: File, schemaId: String) {
+    fun writeDefaultCustomYaml(
+        userDir: File,
+        schemaId: String,
+        englishSchemaId: String? = null,
+    ) {
         val file = File(userDir, "default.custom.yaml")
         val content = buildString {
             appendLine("# Auto-managed by MinRime")
             appendLine("patch:")
             appendLine("  schema_list:")
             appendLine("    - schema: $schemaId")
+            if (!englishSchemaId.isNullOrBlank() && englishSchemaId != schemaId) {
+                appendLine("    - schema: $englishSchemaId")
+            }
             appendLine("  menu/page_size: 9")
         }
-        file.writeText(content, Charsets.UTF_8)
+        if (!file.isFile || file.readText(Charsets.UTF_8) != content) {
+            file.writeText(content, Charsets.UTF_8)
+        }
     }
 }

@@ -32,9 +32,15 @@ class RimeEngine(context: Context) : RimeBackend {
     @Volatile
     private var sessionId: Long = 0L
     @Volatile
-    private var desiredAsciiMode: Boolean = false
+    private var desiredUseEnglishSchema: Boolean = false
     @Volatile
-    private var activeSchemaId: String = ""
+    private var desiredAsciiDirect: Boolean = false
+    @Volatile
+    private var primarySchemaId: String = ""
+    @Volatile
+    private var englishSchemaId: String = ""
+    @Volatile
+    private var currentSessionSchemaId: String = ""
     private var currentFuzzy: FuzzyPinyinConfig = FuzzyPinyinConfig()
     private var currentFeatures: RimeFeatureOptions = RimeFeatureOptions()
 
@@ -43,6 +49,12 @@ class RimeEngine(context: Context) : RimeBackend {
 
     override val isReady: Boolean
         get() = _status.value is RimeEngineStatus.Ready && sessionId != 0L
+
+    override val hasEnglishSchema: Boolean
+        get() = englishSchemaId.isNotBlank()
+
+    override val englishSchemaProvidesSmartSpacing: Boolean
+        get() = englishSchemaId == "wanxiang_english"
 
     suspend fun initialize(
         preferredSchemaId: String = "",
@@ -131,7 +143,7 @@ class RimeEngine(context: Context) : RimeBackend {
         runCatching {
             destroyCurrentSession()
             val modelName = DictImporter.importGram(inputStream, fileName, userDir)
-            val targetSchema = activeSchemaId.ifBlank {
+            val targetSchema = primarySchemaId.ifBlank {
                 DictImporter.detectPrimaryFullPinyinSchema(userDir).orEmpty()
             }
             if (targetSchema.isNotBlank()) {
@@ -147,7 +159,7 @@ class RimeEngine(context: Context) : RimeBackend {
     suspend fun applyFuzzyPinyin(fuzzy: FuzzyPinyinConfig) {
         withContext(dispatcher) {
             currentFuzzy = fuzzy
-            val targetSchema = activeSchemaId.ifBlank {
+            val targetSchema = primarySchemaId.ifBlank {
                 DictImporter.detectPrimaryFullPinyinSchema(userDir).orEmpty()
             }
             if (targetSchema.isBlank()) return@withContext
@@ -168,11 +180,11 @@ class RimeEngine(context: Context) : RimeBackend {
             currentFeatures = features
 
             if (sessionId != 0L && started) {
-                applySessionOptionsForSchema(sessionId, activeSchemaId)
+                applySessionOptionsForSchema(sessionId, currentSessionSchemaId.ifBlank { primarySchemaId })
             }
 
             if (patchChanged) {
-                val targetSchema = activeSchemaId.ifBlank {
+                val targetSchema = primarySchemaId.ifBlank {
                     DictImporter.detectPrimaryFullPinyinSchema(userDir).orEmpty()
                 }
                 if (targetSchema.isBlank()) return@withContext
@@ -190,7 +202,7 @@ class RimeEngine(context: Context) : RimeBackend {
     suspend fun deploy() {
         withContext(dispatcher) {
             if (!RimeNative.isLibraryLoaded) return@withContext
-            val targetSchema = activeSchemaId.ifBlank {
+            val targetSchema = primarySchemaId.ifBlank {
                 DictImporter.detectPrimaryFullPinyinSchema(userDir).orEmpty()
             }
             if (targetSchema.isBlank()) {
@@ -235,14 +247,27 @@ class RimeEngine(context: Context) : RimeBackend {
             readContextLocked()
         }
 
-    override suspend fun setAsciiMode(ascii: Boolean) {
+    override suspend fun setInputMode(useEnglishSchema: Boolean, asciiDirect: Boolean) {
         withContext(dispatcher) {
-            desiredAsciiMode = ascii
-            if (isReady) {
-                RimeNative.nativeSetOption(sessionId, "ascii_mode", ascii)
-                // Always keep half-width punctuation on the main keyboard.
-                RimeNative.nativeSetOption(sessionId, "ascii_punct", true)
+            desiredUseEnglishSchema = useEnglishSchema
+            desiredAsciiDirect = asciiDirect
+            if (!isReady) return@withContext
+
+            val targetSchema = if (useEnglishSchema && !asciiDirect && englishSchemaId.isNotBlank()) {
+                englishSchemaId
+            } else {
+                primarySchemaId
             }
+            if (targetSchema.isNotBlank() && currentSessionSchemaId != targetSchema) {
+                if (RimeNative.nativeSelectSchema(sessionId, targetSchema)) {
+                    currentSessionSchemaId = targetSchema
+                    applySessionOptionsForSchema(sessionId, targetSchema)
+                }
+            }
+            val effectiveAscii = asciiDirect || (useEnglishSchema && englishSchemaId.isBlank())
+            RimeNative.nativeSetOption(sessionId, "ascii_mode", effectiveAscii)
+            // Always keep half-width punctuation on the main keyboard.
+            RimeNative.nativeSetOption(sessionId, "ascii_punct", true)
         }
     }
 
@@ -259,10 +284,8 @@ class RimeEngine(context: Context) : RimeBackend {
         fuzzy: FuzzyPinyinConfig,
         features: RimeFeatureOptions,
     ) {
-        val defaultCustom = File(userDir, "default.custom.yaml")
-        if (!defaultCustom.exists()) {
-            DictImporter.writeDefaultCustomYaml(userDir, schemaId)
-        }
+        val detectedEnglish = DictImporter.detectEnglishSchema(userDir)
+        DictImporter.writeDefaultCustomYaml(userDir, schemaId, detectedEnglish)
         // Only writes when missing or content differs, so existing installs pick up patch updates
         // cleanly without triggering unnecessary redeploys on normal startups.
         FuzzyPinyinPatchWriter.writeSchemaPatch(userDir, schemaId, fuzzy, findInstalledGramName(), features)
@@ -299,26 +322,47 @@ class RimeEngine(context: Context) : RimeBackend {
             return
         }
         sessionId = sid
+        val detectedEnglish = DictImporter.detectEnglishSchema(userDir).orEmpty()
+        englishSchemaId = detectedEnglish
+
         if (preferredSchemaId.isNotBlank()) {
             RimeNative.nativeSelectSchema(sid, preferredSchemaId)
         }
-        RimeNative.nativeSetOption(sid, "ascii_mode", desiredAsciiMode)
-        RimeNative.nativeSetOption(sid, "ascii_punct", true)
+        val resolvedPrimary = RimeNative.nativeGetCurrentSchema(sid).orEmpty().ifBlank { preferredSchemaId }
+        primarySchemaId = resolvedPrimary
+        currentSessionSchemaId = resolvedPrimary
 
-        val currentId = RimeNative.nativeGetCurrentSchema(sid).orEmpty().ifBlank { preferredSchemaId }
-        activeSchemaId = currentId
-        applySessionOptionsForSchema(sid, currentId)
         val schemas = runCatching {
             json.decodeFromString<List<RimeSchemaInfo>>(RimeNative.nativeGetSchemaListJson())
         }.getOrDefault(emptyList())
-        val schemaName = schemas.firstOrNull { it.id == currentId }?.name ?: currentId
-        runCatching {
-            DictPruner.cleanupCompiledDictSources(userDir, currentId)
+        val schemaName = schemas.firstOrNull { it.id == resolvedPrimary }?.name ?: resolvedPrimary
+
+        val startInEnglish = desiredUseEnglishSchema && !desiredAsciiDirect && detectedEnglish.isNotBlank()
+        val initialSchema = if (startInEnglish) detectedEnglish else resolvedPrimary
+        if (initialSchema != currentSessionSchemaId && RimeNative.nativeSelectSchema(sid, initialSchema)) {
+            currentSessionSchemaId = initialSchema
         }
-        _status.value = RimeEngineStatus.Ready(currentId, schemaName)
+        applySessionOptionsForSchema(sid, currentSessionSchemaId)
+
+        val effectiveAscii = desiredAsciiDirect || (desiredUseEnglishSchema && detectedEnglish.isBlank())
+        RimeNative.nativeSetOption(sid, "ascii_mode", effectiveAscii)
+        RimeNative.nativeSetOption(sid, "ascii_punct", true)
+
+        runCatching {
+            DictPruner.cleanupCompiledDictSources(userDir, resolvedPrimary)
+        }
+        _status.value = RimeEngineStatus.Ready(resolvedPrimary, schemaName)
     }
 
     private fun applySessionOptionsForSchema(sid: Long, schemaId: String) {
+        if (schemaId == englishSchemaId && englishSchemaId.isNotBlank()) {
+            // Pure English candidates without English-to-Chinese translation comments.
+            RimeNative.nativeSetOption(sid, "english_chinese", false)
+            RimeNative.nativeSetOption(sid, "emoji", currentFeatures.emojiSuggestion)
+            RimeNative.nativeSetOption(sid, "emoji_suggestion", currentFeatures.emojiSuggestion)
+            return
+        }
+
         when {
             schemaId == "wanxiang_lite" -> {
                 RimeNative.nativeSetOption(sid, "comment_off", false)
