@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MinRime</string>
+    <string name="subtype_pinyin">全拼</string>
+    <string name="subtype_english">English</string>
+
+    <!-- 工具栏与面板 -->
+    <string name="cd_settings">设置</string>
+    <string name="cd_phrases">常用语</string>
+    <string name="cd_emoji">表情包</string>
+    <string name="cd_cursor">方向控制</string>
+    <string name="cd_clipboard">剪切板</string>
+    <string name="cd_hide_keyboard">收起键盘</string>
+    <string name="cd_expand_candidates">展开候选</string>
+    <string name="cd_collapse_candidates">收起候选</string>
+    <string name="cd_back">返回上一级</string>
+    <string name="cd_delete">删除</string>
+
+    <!-- 主键盘标签 -->
+    <string name="key_123">123</string>
+    <string name="key_symbol">符</string>
+    <string name="key_space_zh">全拼</string>
+    <string name="key_space_en">English</string>
+    <string name="key_lang_zh">中/En</string>
+    <string name="key_lang_en">En/中</string>
+    <string name="key_enter_default">回车</string>
+    <string name="key_enter_go">前往</string>
+    <string name="key_enter_search">搜索</string>
+    <string name="key_enter_send">发送</string>
+    <string name="key_enter_next">下一项</string>
+    <string name="key_enter_done">完成</string>
+
+    <!-- 3x5 方向控制 -->
+    <string name="cursor_select_all">全选</string>
+    <string name="cursor_select">选择</string>
+    <string name="cursor_home">行首</string>
+    <string name="cursor_end">行尾</string>
+    <string name="cursor_cut">剪切</string>
+    <string name="cursor_copy">复制</string>
+    <string name="cursor_paste">粘贴</string>
+    <string name="cursor_tab">Tab</string>
+    <string name="cursor_del">Del</string>
+    <string name="cursor_backspace">⌫</string>
+    <string name="cursor_back">返回</string>
+
+    <!-- 符号分组 -->
+    <string name="sym_cat_common">常用</string>
+    <string name="sym_cat_zh">中文</string>
+    <string name="sym_cat_en">英文</string>
+    <string name="sym_cat_url">网址</string>
+    <string name="sym_cat_math">数学</string>
+    <string name="sym_cat_email">邮箱</string>
+    <string name="sym_cat_brackets">括号</string>
+
+    <!-- Emoji 分组 -->
+    <string name="emoji_cat_recent">最近</string>
+    <string name="emoji_cat_smileys">笑脸</string>
+    <string name="emoji_cat_people">人物</string>
+    <string name="emoji_cat_nature">自然</string>
+    <string name="emoji_cat_food">美食</string>
+    <string name="emoji_cat_travel">旅行</string>
+    <string name="emoji_cat_objects">物品</string>
+    <string name="emoji_cat_symbols">符号</string>
+
+    <!-- 常用语与剪切板 -->
+    <string name="phrases_title">常用语</string>
+    <string name="phrases_add">添加</string>
+    <string name="phrases_add_hint">输入常用语内容…</string>
+    <string name="phrases_empty">暂无常用语</string>
+    <string name="clipboard_title">剪切板</string>
+    <string name="clipboard_clear">清空</string>
+    <string name="clipboard_empty">剪切板历史为空</string>
+
+    <!-- 设置与引导 -->
+    <string name="settings_title">MinRime 设置</string>
+    <string name="settings_more">更多设置</string>
+    <string name="settings_enable_ime">启用 MinRime 输入法</string>
+    <string name="settings_switch_ime">切换系统输入法</string>
+    <string name="settings_section_setup">启用与测试</string>
+    <string name="settings_test_hint">点击此处测试输入…</string>
+    <string name="settings_section_dict">词库与 Rime 引擎</string>
+    <string name="settings_import_dict">导入词库（.zip / .gram）</string>
+    <string name="settings_import_desc">支持 rime-wanxiang-lite.zip、雾凇、白霜、薄荷等方案包</string>
+    <string name="settings_dict_status_none">尚未导入词库（当前仅英文直出）</string>
+    <string name="settings_dict_status_ready">当前方案：%1$s</string>
+    <string name="settings_dict_importing">正在导入并部署词库…</string>
+    <string name="settings_redeploy">重新部署 Rime</string>
+    <string name="settings_section_keyboard">键盘设置</string>
+    <string name="settings_keyboard_height">键盘高度（%1$ddp）</string>
+    <string name="settings_section_fuzzy">拼音模糊音</string>
+    <string name="settings_fuzzy_enable">开启拼音模糊音</string>
+    <string name="settings_fuzzy_desc">自动兼容 z↔zh、c↔ch、s↔sh、an↔ang 等易混音</string>
+    <string name="settings_section_user_dict">个人词库</string>
+    <string name="settings_custom_phrases">自定义词条</string>
+    <string name="settings_custom_word_hint">词条（如：你好）</string>
+    <string name="settings_custom_code_hint">拼音编码（如：ni hao）</string>
+    <string name="settings_export_user_dict">导出个人词库备份</string>
+    <string name="settings_import_user_dict">导入恢复个人词库</string>
+    <string name="settings_manage_phrases">管理常用语</string>
+
+    <!-- 通用操作与提示 -->
+    <string name="action_add">添加</string>
+    <string name="action_cancel">取消</string>
+    <string name="action_save">保存</string>
+    <string name="action_delete">删除</string>
+    <string name="action_confirm">确定</string>
+    <string name="msg_delete_candidate">从用户词库中移除“%1$s”？</string>
+    <string name="msg_import_success">导入并部署成功：%1$s</string>
+    <string name="msg_import_failed">导入失败：%1$s</string>
+    <string name="msg_deploy_done">Rime 重新部署完成</string>
+    <string name="msg_backup_exported">个人词库已导出</string>
+    <string name="msg_backup_imported">个人词库已恢复</string>
+    <string name="msg_native_unavailable">尚未打包 librime 原生库</string>
+</resources>

@@ -1,0 +1,25 @@
+# Gradle & Android Studio
+.gradle/
+.idea/
+*.iml
+local.properties
+build/
+app/build/
+captures/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.keystore
+*.jks
+
+# Native build caches & downloaded upstream deps
+librime-build/deps/
+librime-build/build/
+app/src/main/jniLibs/
+
+# OS & editor
+.DS_Store
+Thumbs.db
+*.swp
+*~

@@ -1,0 +1,6 @@
+-keep class com.minrime.ime.rime.RimeNative { *; }
+-keep class com.minrime.ime.rime.RimeContextPayload { *; }
+-keep class com.minrime.ime.rime.RimeContextPayload$* { *; }
+-keep class com.minrime.ime.rime.RimeCandidatePayload { *; }
+-keep class com.minrime.ime.rime.RimeCandidatePayload$* { *; }
+-keepattributes *Annotation*
