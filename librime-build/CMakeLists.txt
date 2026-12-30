@@ -132,6 +132,13 @@ target_link_libraries(rime_jni PRIVATE
     -Wl,--no-whole-archive
     log
 )
+target_compile_options(rime_jni PRIVATE
+    -O3
+    -fvisibility=hidden
+    -fvisibility-inlines-hidden
+)
 target_link_options(rime_jni PRIVATE
     "-Wl,-z,max-page-size=16384"
+    "-Wl,--gc-sections"
+    "-Wl,--icf=safe"
 )

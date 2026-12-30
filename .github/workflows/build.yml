@@ -38,7 +38,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: app/src/main/jniLibs/arm64-v8a
-          key: librime-arm64-v2-${{ hashFiles('librime-build/CMakeLists.txt', 'librime-build/cmake/**', 'librime-build/jni/rime_jni.cc', 'librime-build/build_android.sh') }}
+          key: librime-arm64-v3-${{ hashFiles('librime-build/CMakeLists.txt', 'librime-build/cmake/**', 'librime-build/jni/rime_jni.cc', 'librime-build/build_android.sh') }}
 
       - name: Build librime arm64-v8a (16 KB aligned)
         if: steps.cache-native.outputs.cache-hit != 'true'

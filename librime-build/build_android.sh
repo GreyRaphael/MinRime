@@ -56,7 +56,9 @@ cmake -S "${SCRIPT_DIR}" -B "${BUILD_DIR}" -G Ninja \
     -DANDROID_ABI=arm64-v8a \
     -DANDROID_PLATFORM=latest \
     -DANDROID_STL=c++_shared \
-    -DCMAKE_BUILD_TYPE=Release
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_C_FLAGS_RELEASE="-O3 -DNDEBUG" \
+    -DCMAKE_CXX_FLAGS_RELEASE="-O3 -DNDEBUG"
 
 cmake --build "${BUILD_DIR}" --target rime_jni -j"$(nproc)"
 
@@ -67,7 +69,15 @@ HOST_TAG="$(uname -s | tr '[:upper:]' '[:lower:]')-$(uname -m)"
 LIBCXX="${ANDROID_NDK}/toolchains/llvm/prebuilt/${HOST_TAG}/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so"
 cp -f "${LIBCXX}" "${OUT_DIR}/libc++_shared.so"
 
+STRIP="${ANDROID_NDK}/toolchains/llvm/prebuilt/${HOST_TAG}/bin/llvm-strip"
 OBJDUMP="${ANDROID_NDK}/toolchains/llvm/prebuilt/${HOST_TAG}/bin/llvm-objdump"
+
+echo "=== Stripping native libraries ==="
+for so in "${OUT_DIR}/librime_jni.so" "${OUT_DIR}/libc++_shared.so"; do
+    "${STRIP}" --strip-unneeded "${so}"
+done
+ls -lh "${OUT_DIR}"/*.so
+
 echo "=== Verifying 16 KB (2**14) ELF LOAD alignment ==="
 for so in "${OUT_DIR}/librime_jni.so" "${OUT_DIR}/libc++_shared.so"; do
     echo "Checking ${so}:"

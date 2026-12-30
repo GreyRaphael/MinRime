@@ -64,6 +64,10 @@ android {
         buildConfig = true
     }
 
+    androidResources {
+        localeFilters += listOf("en", "zh-rCN")
+    }
+
     packaging {
         jniLibs {
             // Required for 16 KB aligned uncompressed native libraries on Android 16+
