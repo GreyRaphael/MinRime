@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,16 +19,19 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,12 +47,19 @@ import androidx.compose.ui.unit.sp
 import com.minrime.ime.R
 import com.minrime.ime.core.ActivePanel
 import com.minrime.ime.core.ImeUiState
+import com.minrime.ime.data.PreeditPosition
 import com.minrime.ime.rime.CandidateCommentFormatter
 import com.minrime.ime.rime.RimeCandidate
 
 private val CompactLineHeightStyle = LineHeightStyle(
     alignment = LineHeightStyle.Alignment.Center,
     trim = LineHeightStyle.Trim.Both,
+)
+
+private val PreeditTextStyle = TextStyle(
+    fontSize = 11.5.sp,
+    lineHeight = 13.5.sp,
+    lineHeightStyle = CompactLineHeightStyle,
 )
 
 private val CandidateCommentTextStyle = TextStyle(
@@ -67,19 +78,30 @@ private val CandidateWordTextStyle = TextStyle(
 @Composable
 fun ToolbarAndCandidateBar(
     state: ImeUiState,
+    preeditPosition: PreeditPosition,
     onOpenPanel: (ActivePanel) -> Unit,
     onHideKeyboard: () -> Unit,
     onSelectCandidate: (Int) -> Unit,
     onLongPressCandidate: (Int, String) -> Unit,
     onConfirmDeleteCandidate: () -> Unit,
     onDismissDeleteCandidate: () -> Unit,
+    onCommitRawPreedit: () -> Unit,
     onToggleExpand: () -> Unit,
 ) {
+    val showPreedit = state.composing && state.preedit.isNotEmpty() && state.pendingDelete == null
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(MinRimeColors.BgToolbar),
     ) {
+        if (showPreedit && preeditPosition == PreeditPosition.TOP_BAR) {
+            TopPreeditStrip(
+                preedit = state.preedit,
+                onClick = onCommitRawPreedit,
+            )
+        }
+
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -98,7 +120,13 @@ fun ToolbarAndCandidateBar(
                 state.composing || state.candidates.isNotEmpty() -> {
                     CandidateStrip(
                         candidates = state.candidates,
+                        inlinePreedit = if (showPreedit && preeditPosition == PreeditPosition.INLINE_LEFT) {
+                            state.preedit
+                        } else {
+                            ""
+                        },
                         expanded = state.candidatesExpanded,
+                        onCommitRawPreedit = onCommitRawPreedit,
                         onSelect = onSelectCandidate,
                         onLongPress = onLongPressCandidate,
                         onToggleExpand = onToggleExpand,
@@ -204,11 +232,50 @@ private fun ToolbarIconButton(
     }
 }
 
+@Composable
+private fun TopPreeditStrip(
+    preedit: String,
+    onClick: () -> Unit,
+) {
+    val scrollState = rememberScrollState()
+    LaunchedEffect(preedit) {
+        scrollState.scrollTo(scrollState.maxValue)
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 10.dp, end = 10.dp, top = 3.dp, bottom = 0.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val shape = RoundedCornerShape(6.dp)
+        Box(
+            modifier = Modifier
+                .clip(shape)
+                .background(MinRimeColors.ToolbarPillIdle)
+                .border(0.75.dp, MinRimeColors.Divider, shape)
+                .clickable(onClick = onClick)
+                .padding(horizontal = 8.dp, vertical = 2.dp),
+        ) {
+            Row(modifier = Modifier.horizontalScroll(scrollState)) {
+                Text(
+                    text = preedit,
+                    color = MinRimeColors.Accent,
+                    style = PreeditTextStyle,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CandidateStrip(
     candidates: List<RimeCandidate>,
+    inlinePreedit: String,
     expanded: Boolean,
+    onCommitRawPreedit: () -> Unit,
     onSelect: (Int) -> Unit,
     onLongPress: (Int, String) -> Unit,
     onToggleExpand: () -> Unit,
@@ -221,11 +288,48 @@ private fun CandidateStrip(
             .height(46.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (inlinePreedit.isNotEmpty()) {
+            val scrollState = rememberScrollState()
+            LaunchedEffect(inlinePreedit) {
+                scrollState.scrollTo(scrollState.maxValue)
+            }
+            val pillShape = RoundedCornerShape(7.dp)
+            Spacer(Modifier.width(8.dp))
+            Box(
+                modifier = Modifier
+                    .widthIn(min = 32.dp, max = 92.dp)
+                    .height(28.dp)
+                    .clip(pillShape)
+                    .background(MinRimeColors.ToolbarPillIdle)
+                    .border(0.75.dp, MinRimeColors.Divider, pillShape)
+                    .clickable(onClick = onCommitRawPreedit)
+                    .padding(horizontal = 7.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Row(modifier = Modifier.horizontalScroll(scrollState)) {
+                    Text(
+                        text = inlinePreedit,
+                        color = MinRimeColors.Accent,
+                        style = PreeditTextStyle,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
+            Spacer(Modifier.width(6.dp))
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .height(22.dp)
+                    .background(MinRimeColors.Divider),
+            )
+        }
+
         LazyRow(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight(),
-            contentPadding = PaddingValues(horizontal = 8.dp),
+            contentPadding = PaddingValues(horizontal = if (inlinePreedit.isNotEmpty()) 4.dp else 8.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

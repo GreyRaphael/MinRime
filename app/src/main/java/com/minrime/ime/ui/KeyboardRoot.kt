@@ -46,12 +46,14 @@ fun KeyboardRoot(
         ) {
             ToolbarAndCandidateBar(
                 state = uiState,
+                preeditPosition = settings.preeditPosition,
                 onOpenPanel = { panel -> scope.launch { controller.openPanel(panel) } },
                 onHideKeyboard = { controller.onHideKeyboard() },
                 onSelectCandidate = { idx -> scope.launch { controller.onSelectCandidate(idx) } },
                 onLongPressCandidate = { idx, text -> controller.requestDeleteCandidate(idx, text) },
                 onConfirmDeleteCandidate = { scope.launch { controller.confirmDeleteCandidate() } },
                 onDismissDeleteCandidate = { controller.dismissDeleteCandidate() },
+                onCommitRawPreedit = { scope.launch { controller.onCommitRawPreedit() } },
                 onToggleExpand = { controller.toggleExpandCandidates() },
             )
 

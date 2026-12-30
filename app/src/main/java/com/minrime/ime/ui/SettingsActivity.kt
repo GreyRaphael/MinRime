@@ -76,6 +76,7 @@ import com.minrime.ime.MinRimeApplication
 import com.minrime.ime.R
 import com.minrime.ime.data.AppContainer
 import com.minrime.ime.data.MinRimeSettings
+import com.minrime.ime.data.PreeditPosition
 import com.minrime.ime.rime.ContextPredictMode
 import com.minrime.ime.rime.FuzzyRule
 import com.minrime.ime.rime.RimeEngineStatus
@@ -455,6 +456,32 @@ private fun SettingsScreen(
                             }
                         },
                     )
+                    Spacer(Modifier.height(12.dp))
+                    HorizontalDivider(color = MinRimeColors.Divider)
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = stringResource(R.string.settings_feature_preedit_position),
+                        color = MinRimeColors.TextPrimary,
+                        fontSize = 14.sp,
+                    )
+                    val preeditDesc = when (settings.preeditPosition) {
+                        PreeditPosition.INLINE_LEFT -> stringResource(R.string.settings_feature_preedit_desc_inline)
+                        PreeditPosition.TOP_BAR -> stringResource(R.string.settings_feature_preedit_desc_top)
+                    }
+                    Text(
+                        text = preeditDesc,
+                        color = MinRimeColors.TextSecondary,
+                        fontSize = 12.sp,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    PreeditPositionSelector(
+                        selected = settings.preeditPosition,
+                        onSelect = { pos ->
+                            if (pos != settings.preeditPosition) {
+                                scope.launch { container.prefs.setPreeditPosition(pos) }
+                            }
+                        },
+                    )
                 }
             }
 
@@ -702,6 +729,56 @@ private fun ContextPredictSelector(
                         },
                     )
                     .clickable { onSelect(mode) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = label,
+                    color = if (active) Color.White else MinRimeColors.IconIdle,
+                    fontSize = 12.5.sp,
+                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PreeditPositionSelector(
+    selected: PreeditPosition,
+    onSelect: (PreeditPosition) -> Unit,
+) {
+    val options = listOf(
+        PreeditPosition.INLINE_LEFT to stringResource(R.string.settings_feature_preedit_inline),
+        PreeditPosition.TOP_BAR to stringResource(R.string.settings_feature_preedit_top),
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(MinRimeColors.SwitchOffTrack)
+            .border(1.dp, MinRimeColors.SwitchOffBorder, RoundedCornerShape(10.dp))
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        options.forEach { (pos, label) ->
+            val active = pos == selected
+            val shape = RoundedCornerShape(8.dp)
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(34.dp)
+                    .clip(shape)
+                    .background(if (active) MinRimeColors.ToggleActiveBg else Color.Transparent)
+                    .then(
+                        if (active) {
+                            Modifier.border(1.dp, MinRimeColors.ToggleActiveBorder, shape)
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .clickable { onSelect(pos) },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
