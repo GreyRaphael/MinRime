@@ -79,17 +79,24 @@ class RimeEngine(context: Context) : RimeBackend {
                 return@withContext
             }
 
+            val detected = preferredSchemaId.ifBlank {
+                DictImporter.detectPrimaryFullPinyinSchema(userDir).orEmpty()
+            }
+            val patchChanged = if (detected.isNotBlank()) {
+                ensureSchemaPatchAndDefault(detected, fuzzy, features)
+            } else {
+                false
+            }
+
+            // Idempotent fast-path: if already running and schema patch didn't change, keep the
+            // live session warm instead of tearing it down on IME service recreation.
+            if (started && sessionId != 0L && _status.value is RimeEngineStatus.Ready && !patchChanged) {
+                applySessionOptionsForSchema(sessionId, currentSessionSchemaId.ifBlank { primarySchemaId })
+                return@withContext
+            }
+
             _status.value = RimeEngineStatus.Deploying
             try {
-                val detected = preferredSchemaId.ifBlank {
-                    DictImporter.detectPrimaryFullPinyinSchema(userDir).orEmpty()
-                }
-                val patchChanged = if (detected.isNotBlank()) {
-                    ensureSchemaPatchAndDefault(detected, fuzzy, features)
-                } else {
-                    false
-                }
-
                 if (!started) {
                     val ok = RimeNative.nativeStartup(
                         sharedDir.absolutePath,
@@ -112,7 +119,8 @@ class RimeEngine(context: Context) : RimeBackend {
                     destroyCurrentSession()
                     RimeNative.nativeDeploy()
                 }
-                recreateSessionAndSelect(detected)
+                val needsCleanup = patchChanged || hasUnprunedRootDict(userDir)
+                recreateSessionAndSelect(detected, runPostDeployCleanup = needsCleanup)
             } catch (t: Throwable) {
                 _status.value = RimeEngineStatus.Error(t.message ?: "Rime init error")
             }
@@ -328,10 +336,18 @@ class RimeEngine(context: Context) : RimeBackend {
         } else {
             RimeNative.nativeDeploy()
         }
-        recreateSessionAndSelect(schemaId)
+        recreateSessionAndSelect(schemaId, runPostDeployCleanup = true)
     }
 
-    private fun recreateSessionAndSelect(preferredSchemaId: String) {
+    private fun hasUnprunedRootDict(dir: File): Boolean =
+        dir.listFiles()?.any { f ->
+            f.isFile && f.name.endsWith(".dict.yaml") && f.name != "custom_phrase.dict.yaml"
+        } == true
+
+    private fun recreateSessionAndSelect(
+        preferredSchemaId: String,
+        runPostDeployCleanup: Boolean,
+    ) {
         destroyCurrentSession()
         val sid = RimeNative.nativeCreateSession()
         if (sid == 0L) {
@@ -365,8 +381,10 @@ class RimeEngine(context: Context) : RimeBackend {
         RimeNative.nativeSetOption(sid, "ascii_mode", effectiveAscii)
         RimeNative.nativeSetOption(sid, "ascii_punct", true)
 
-        runCatching {
-            DictPruner.cleanupCompiledDictSources(userDir, resolvedPrimary)
+        if (runPostDeployCleanup) {
+            runCatching {
+                DictPruner.cleanupCompiledDictSources(userDir, resolvedPrimary)
+            }
         }
         _status.value = RimeEngineStatus.Ready(resolvedPrimary, schemaName)
     }

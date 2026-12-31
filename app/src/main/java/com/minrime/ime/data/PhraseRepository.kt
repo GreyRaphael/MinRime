@@ -6,60 +6,76 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
 
 /**
- * Stores quick phrases with 10 built-in bilingual defaults (5 Simplified Chinese + 5 English).
+ * Stores quick phrases with 10 built-in bilingual defaults (5 Simplified Chinese + 5 English)
+ * using async atomic disk persistence off the main thread.
  */
-class PhraseRepository(private val storeFile: File) {
+class PhraseRepository(
+    private val storeFile: File,
+    private val ioExecutor: Executor = defaultIoExecutor,
+) {
 
     private val json = Json { ignoreUnknownKeys = true }
     private val lock = Any()
+    private var mutated = false
 
-    private val _phrases = MutableStateFlow(loadInitial())
+    private val _phrases = MutableStateFlow(DEFAULT_PHRASES)
     val phrases: StateFlow<List<String>> = _phrases.asStateFlow()
+
+    init {
+        ioExecutor.execute {
+            if (!storeFile.isFile) {
+                writeAtomically(DEFAULT_PHRASES)
+                return@execute
+            }
+            val loaded = runCatching {
+                json.decodeFromString<List<String>>(storeFile.readText(Charsets.UTF_8))
+            }.getOrDefault(DEFAULT_PHRASES)
+            synchronized(lock) {
+                if (!mutated) {
+                    _phrases.value = loaded
+                }
+            }
+        }
+    }
 
     fun add(text: String) {
         val clean = text.trim()
         if (clean.isEmpty()) return
-        synchronized(lock) {
-            val updated = listOf(clean) + _phrases.value.filterNot { it == clean }
-            persistLocked(updated)
+        val updated = synchronized(lock) {
+            mutated = true
+            val next = listOf(clean) + _phrases.value.filterNot { it == clean }
+            _phrases.value = next
+            next
         }
+        ioExecutor.execute { writeAtomically(updated) }
     }
 
     fun deleteAt(index: Int) {
-        synchronized(lock) {
+        val updated = synchronized(lock) {
+            mutated = true
             val current = _phrases.value
             if (index !in current.indices) return
-            val updated = current.toMutableList().apply { removeAt(index) }
-            persistLocked(updated)
+            val next = current.toMutableList().apply { removeAt(index) }
+            _phrases.value = next
+            next
         }
+        ioExecutor.execute { writeAtomically(updated) }
     }
 
-    fun resetDefaults() {
-        synchronized(lock) {
-            persistLocked(DEFAULT_PHRASES)
-        }
-    }
-
-    private fun loadInitial(): List<String> {
-        if (!storeFile.isFile) {
-            runCatching {
-                storeFile.parentFile?.mkdirs()
-                storeFile.writeText(json.encodeToString(DEFAULT_PHRASES), Charsets.UTF_8)
-            }
-            return DEFAULT_PHRASES
-        }
-        return runCatching {
-            json.decodeFromString<List<String>>(storeFile.readText(Charsets.UTF_8))
-        }.getOrDefault(DEFAULT_PHRASES)
-    }
-
-    private fun persistLocked(items: List<String>) {
-        _phrases.value = items
+    private fun writeAtomically(items: List<String>) {
         runCatching {
+            val payload = json.encodeToString(items)
             storeFile.parentFile?.mkdirs()
-            storeFile.writeText(json.encodeToString(items), Charsets.UTF_8)
+            val tmp = File(storeFile.parentFile, "${storeFile.name}.tmp")
+            tmp.writeText(payload, Charsets.UTF_8)
+            if (!tmp.renameTo(storeFile)) {
+                storeFile.writeText(payload, Charsets.UTF_8)
+                tmp.delete()
+            }
         }
     }
 
@@ -76,5 +92,11 @@ class PhraseRepository(private val storeFile: File) {
             "Could you share more details?",
             "Let's discuss this later today.",
         )
+
+        private val defaultIoExecutor: Executor by lazy {
+            Executors.newSingleThreadExecutor { runnable ->
+                Thread(runnable, "MinRime-PhraseIO").apply { isDaemon = true }
+            }
+        }
     }
 }

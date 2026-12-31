@@ -57,6 +57,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -337,15 +338,21 @@ private fun SettingsScreen(
             // 2. Keyboard Height
             item {
                 SettingsCard(title = stringResource(R.string.settings_section_keyboard)) {
+                    var previewHeightDp by remember(settings.keyboardHeightDp) {
+                        mutableIntStateOf(settings.keyboardHeightDp)
+                    }
                     Text(
-                        text = stringResource(R.string.settings_keyboard_height, settings.keyboardHeightDp),
+                        text = stringResource(R.string.settings_keyboard_height, previewHeightDp),
                         color = MinRimeColors.TextPrimary,
                         fontSize = 14.sp,
                     )
                     Slider(
-                        value = settings.keyboardHeightDp.toFloat(),
-                        onValueChange = { value ->
-                            scope.launch { container.prefs.setKeyboardHeightDp(value.roundToInt()) }
+                        value = previewHeightDp.toFloat(),
+                        onValueChange = { previewHeightDp = it.roundToInt() },
+                        onValueChangeFinished = {
+                            if (previewHeightDp != settings.keyboardHeightDp) {
+                                scope.launch { container.prefs.setKeyboardHeightDp(previewHeightDp) }
+                            }
                         },
                         valueRange = MinRimeSettings.MIN_KEYBOARD_HEIGHT_DP.toFloat()..
                             MinRimeSettings.MAX_KEYBOARD_HEIGHT_DP.toFloat(),

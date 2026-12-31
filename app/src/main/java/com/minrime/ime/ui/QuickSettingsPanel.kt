@@ -41,7 +41,8 @@ fun QuickSettingsPanel(
     heightDp: Int,
     settings: MinRimeSettings,
     rimeStatus: RimeEngineStatus,
-    onHeightChange: (Int) -> Unit,
+    onHeightPreview: (Int) -> Unit,
+    onHeightCommit: (Int) -> Unit,
     onToggleFuzzy: (Boolean) -> Unit,
     onImportDictionary: () -> Unit,
     onSwitchSystemIme: () -> Unit,
@@ -110,13 +111,14 @@ fun QuickSettingsPanel(
                     .padding(horizontal = 12.dp, vertical = 6.dp),
             ) {
                 Text(
-                    text = stringResource(R.string.settings_keyboard_height, settings.keyboardHeightDp),
+                    text = stringResource(R.string.settings_keyboard_height, heightDp),
                     color = MinRimeColors.TextPrimary,
                     fontSize = 13.sp,
                 )
                 Slider(
-                    value = settings.keyboardHeightDp.toFloat(),
-                    onValueChange = { onHeightChange(it.roundToInt()) },
+                    value = heightDp.toFloat(),
+                    onValueChange = { onHeightPreview(it.roundToInt()) },
+                    onValueChangeFinished = { onHeightCommit(heightDp) },
                     valueRange = MinRimeSettings.MIN_KEYBOARD_HEIGHT_DP.toFloat()..
                         MinRimeSettings.MAX_KEYBOARD_HEIGHT_DP.toFloat(),
                     colors = SliderDefaults.colors(

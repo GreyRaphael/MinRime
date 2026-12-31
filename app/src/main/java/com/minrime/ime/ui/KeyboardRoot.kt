@@ -10,7 +10,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.boundsInWindow
@@ -45,6 +47,9 @@ fun KeyboardRoot(
     val rimeStatus by container.rimeEngine.status.collectAsState()
     val bottomInsetPx by bottomInsetPxFlow.collectAsState()
     val bottomInsetDp = with(LocalDensity.current) { bottomInsetPx.toDp() }
+    var liveKeyboardHeightDp by remember(settings.keyboardHeightDp) {
+        mutableIntStateOf(settings.keyboardHeightDp)
+    }
 
     val showFloatingEarTab = uiState.composing &&
         uiState.preedit.isNotEmpty() &&
@@ -199,10 +204,15 @@ fun KeyboardRoot(
 
                 uiState.panel == ActivePanel.SETTINGS -> {
                     QuickSettingsPanel(
-                        heightDp = settings.keyboardHeightDp,
+                        heightDp = liveKeyboardHeightDp,
                         settings = settings,
                         rimeStatus = rimeStatus,
-                        onHeightChange = { dp -> scope.launch { container.prefs.setKeyboardHeightDp(dp) } },
+                        onHeightPreview = { dp -> liveKeyboardHeightDp = dp },
+                        onHeightCommit = { dp ->
+                            if (dp != settings.keyboardHeightDp) {
+                                scope.launch { container.prefs.setKeyboardHeightDp(dp) }
+                            }
+                        },
                         onToggleFuzzy = { enabled ->
                             scope.launch {
                                 container.prefs.setFuzzyEnabled(enabled)

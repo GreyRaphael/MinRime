@@ -8,6 +8,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Pure Kotlin IME state machine driving 26-key Full Pinyin + English,
@@ -18,6 +20,8 @@ class ImeController(
     private val sink: ImeActionSink,
 ) {
     private val cursorHandler = CursorEditHandler(sink)
+    // Serializes all async Rime/state mutations so rapid keystrokes never interleave stale state.
+    private val actionMutex = Mutex()
 
     private val _state = MutableStateFlow(ImeUiState())
     val state: StateFlow<ImeUiState> = _state.asStateFlow()
@@ -26,8 +30,8 @@ class ImeController(
     private var englishCandidatesEnabled: Boolean = false
     private var forceDirectEnglish: Boolean = false
 
-    suspend fun setEnglishCandidatesEnabled(enabled: Boolean) {
-        if (englishCandidatesEnabled == enabled) return
+    suspend fun setEnglishCandidatesEnabled(enabled: Boolean) = actionMutex.withLock {
+        if (englishCandidatesEnabled == enabled) return@withLock
         englishCandidatesEnabled = enabled
         if (!enabled && _state.value.lang == InputLang.ENGLISH) {
             commitRawPreeditIfComposing()
@@ -35,7 +39,7 @@ class ImeController(
         syncRimeInputMode()
     }
 
-    suspend fun onStartInput(inputType: Int, imeOptions: Int) {
+    suspend fun onStartInput(inputType: Int, imeOptions: Int) = actionMutex.withLock {
         val enterAction = resolveEnterAction(imeOptions)
         val inputClass = inputType and InputType.TYPE_MASK_CLASS
         val variation = inputType and InputType.TYPE_MASK_VARIATION
@@ -69,7 +73,7 @@ class ImeController(
         syncRimeInputMode()
     }
 
-    suspend fun onFinishInput() {
+    suspend fun onFinishInput() = actionMutex.withLock {
         rime.flushUserData()
         _state.update {
             it.copy(
@@ -83,7 +87,7 @@ class ImeController(
         }
     }
 
-    suspend fun onPrimaryLetter(letter: Char) {
+    suspend fun onPrimaryLetter(letter: Char) = actionMutex.withLock {
         val current = _state.value
         val uppercase = current.shift != ShiftState.OFF
         val charToSend = if (uppercase) letter.uppercaseChar() else letter.lowercaseChar()
@@ -115,7 +119,7 @@ class ImeController(
      *
      * @return true if committed directly as a symbol/digit (false when consumed by Rime as delimiter).
      */
-    suspend fun onSwipeUpChar(text: String): Boolean {
+    suspend fun onSwipeUpChar(text: String): Boolean = actionMutex.withLock {
         val current = _state.value
         if (text == "'" &&
             current.composing &&
@@ -125,7 +129,7 @@ class ImeController(
             val result = rime.processKey('\''.code)
             applyRimeResult(result.commitText, result.context)
             if (result.handled || !result.commitText.isNullOrEmpty() || result.context.composing) {
-                return false
+                return@withLock false
             }
         }
         commitComposingBeforeDirectText()
@@ -133,18 +137,18 @@ class ImeController(
         if (text == "()") {
             cursorHandler.moveHorizontal(-1)
         }
-        return true
+        true
     }
 
     /**
      * Bottom-row ',' and '.' default to half-width in both Chinese and English modes.
      */
-    suspend fun onMainPunctuation(ch: Char) {
+    suspend fun onMainPunctuation(ch: Char) = actionMutex.withLock {
         commitComposingBeforeDirectText()
         sink.commitText(ch.toString())
     }
 
-    suspend fun onSpace() {
+    suspend fun onSpace() = actionMutex.withLock {
         val current = _state.value
         val englishRime = shouldUseRimeEnglish()
         if (current.composing && current.candidates.isNotEmpty()) {
@@ -179,7 +183,7 @@ class ImeController(
         cursorHandler.moveHorizontal(steps)
     }
 
-    suspend fun onBackspace() {
+    suspend fun onBackspace() = actionMutex.withLock {
         val current = _state.value
         when {
             current.composing -> {
@@ -195,14 +199,14 @@ class ImeController(
         }
     }
 
-    suspend fun onClearComposing() {
+    suspend fun onClearComposing() = actionMutex.withLock {
         if (_state.value.composing || _state.value.candidates.isNotEmpty()) {
             val ctx = rime.clearComposition()
             applyContext(ctx)
         }
     }
 
-    suspend fun onEnter() {
+    suspend fun onEnter() = actionMutex.withLock {
         val current = _state.value
         if (current.composing) {
             commitRawPreeditIfComposing()
@@ -212,7 +216,7 @@ class ImeController(
         }
     }
 
-    suspend fun onCommitRawPreedit() {
+    suspend fun onCommitRawPreedit() = actionMutex.withLock {
         commitRawPreeditIfComposing()
     }
 
@@ -237,7 +241,7 @@ class ImeController(
         }
     }
 
-    suspend fun onToggleLanguage() {
+    suspend fun onToggleLanguage() = actionMutex.withLock {
         commitRawPreeditIfComposing()
         val nextLang = if (_state.value.lang == InputLang.PINYIN) {
             InputLang.ENGLISH
@@ -255,7 +259,7 @@ class ImeController(
         syncRimeInputMode()
     }
 
-    suspend fun onSelectCandidate(index: Int) {
+    suspend fun onSelectCandidate(index: Int) = actionMutex.withLock {
         val englishRime = shouldUseRimeEnglish()
         val result = rime.selectCandidate(index)
         applyRimeResult(result.commitText, result.context)
@@ -276,8 +280,8 @@ class ImeController(
         _state.update { it.copy(pendingDelete = null) }
     }
 
-    suspend fun confirmDeleteCandidate() {
-        val pending = _state.value.pendingDelete ?: return
+    suspend fun confirmDeleteCandidate() = actionMutex.withLock {
+        val pending = _state.value.pendingDelete ?: return@withLock
         _state.update { it.copy(pendingDelete = null) }
         val ctx = rime.deleteCandidate(pending.index)
         applyContext(ctx)
@@ -287,7 +291,7 @@ class ImeController(
         _state.update { it.copy(candidatesExpanded = !it.candidatesExpanded) }
     }
 
-    suspend fun openPanel(panel: ActivePanel) {
+    suspend fun openPanel(panel: ActivePanel) = actionMutex.withLock {
         if (panel != ActivePanel.QWERTY && (_state.value.composing || _state.value.candidates.isNotEmpty())) {
             commitComposingBeforeDirectText()
         }
