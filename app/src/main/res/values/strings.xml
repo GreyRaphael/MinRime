@@ -108,7 +108,7 @@
     <string name="settings_feature_preedit_position">Pinyin Preedit Display</string>
     <string name="settings_feature_preedit_inline">Left Inline</string>
     <string name="settings_feature_preedit_top">Floating Tab</string>
-    <string name="settings_feature_preedit_desc_inline">Compact pill on the left of candidates (steady 43dp height; tap to commit raw letters)</string>
+    <string name="settings_feature_preedit_desc_inline">Compact pill on the left of candidates (steady 45dp height; tap to commit raw letters)</string>
     <string name="settings_feature_preedit_desc_top">Compact floating tab docked above the left edge (transparent &amp; click-through on the right)</string>
     <string name="settings_section_fuzzy">Fuzzy Pinyin</string>
     <string name="settings_fuzzy_enable">Enable Fuzzy Pinyin</string>

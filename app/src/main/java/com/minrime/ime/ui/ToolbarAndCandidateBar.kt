@@ -68,8 +68,8 @@ private val PreeditTextStyle = TextStyle(
 )
 
 private val CandidateCommentTextStyle = TextStyle(
-    fontSize = 9.5.sp,
-    lineHeight = 10.5.sp,
+    fontSize = 8.5.sp,
+    lineHeight = 9.5.sp,
     lineHeightStyle = CompactLineHeightStyle,
 )
 
@@ -79,7 +79,7 @@ private val CandidateWordTextStyle = TextStyle(
     lineHeightStyle = CompactLineHeightStyle,
 )
 
-private val TopBarHeight = 43.dp
+private val TopBarHeight = 45.dp
 
 /**
  * Compact fcitx5-style floating preedit ear-tab docked flush to the top-left of the toolbar.
@@ -269,7 +269,7 @@ private fun ToolbarIconButton(
     val shape = RoundedCornerShape(9.dp)
     Box(
         modifier = Modifier
-            .size(width = 48.dp, height = 33.dp)
+            .size(width = 48.dp, height = 34.dp)
             .clip(shape)
             .background(if (active) MinRimeColors.ToggleActiveBg else MinRimeColors.ToolbarPillIdle)
             .then(
@@ -320,7 +320,7 @@ private fun CandidateStrip(
             Box(
                 modifier = Modifier
                     .widthIn(min = 32.dp, max = 92.dp)
-                    .height(28.dp)
+                    .height(29.dp)
                     .clip(pillShape)
                     .background(MinRimeColors.ToolbarPillIdle)
                     .border(0.75.dp, MinRimeColors.Divider, pillShape)
@@ -369,7 +369,7 @@ private fun CandidateStrip(
                             start = 9.dp,
                             end = 9.dp,
                             top = 3.dp,
-                            bottom = if (anyHasComment) 6.dp else 3.dp,
+                            bottom = if (anyHasComment) 7.dp else 3.dp,
                         ),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = if (anyHasComment) Arrangement.Bottom else Arrangement.Center,
