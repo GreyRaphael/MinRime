@@ -23,8 +23,6 @@
     <string name="key_symbol">Sym</string>
     <string name="key_space_zh">Pinyin</string>
     <string name="key_space_en">English</string>
-    <string name="key_lang_zh">中/En</string>
-    <string name="key_lang_en">En/中</string>
     <string name="key_enter_default">Enter</string>
     <string name="key_enter_go">Go</string>
     <string name="key_enter_search">Search</string>

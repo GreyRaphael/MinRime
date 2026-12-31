@@ -7,11 +7,13 @@ import android.graphics.Color as AndroidColor
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.os.Handler
 import android.os.Looper
 import android.view.MotionEvent
 import android.view.View
 import androidx.compose.ui.graphics.toArgb
+import androidx.core.content.ContextCompat
 import com.minrime.ime.R
 import com.minrime.ime.core.EnterAction
 import com.minrime.ime.core.InputLang
@@ -190,6 +192,12 @@ class QwertyKeyboardView(context: Context) : View(context) {
     private val accentMutedColor = MinRimeColors.AccentMuted.toArgb()
     private val textPrimaryColor = MinRimeColors.TextPrimary.toArgb()
     private val textSecondaryColor = MinRimeColors.TextSecondary.toArgb()
+    private val iconIdleColor = MinRimeColors.IconIdle.toArgb()
+
+    private val shiftOffIcon: Drawable? = ContextCompat.getDrawable(context, R.drawable.ic_shift_off)?.mutate()
+    private val shiftOnIcon: Drawable? = ContextCompat.getDrawable(context, R.drawable.ic_shift_on)?.mutate()
+    private val backspaceIcon: Drawable? = ContextCompat.getDrawable(context, R.drawable.ic_backspace)?.mutate()
+    private val enterIcon: Drawable? = ContextCompat.getDrawable(context, R.drawable.ic_enter)?.mutate()
 
     private val bgPaint = Paint().apply {
         style = Paint.Style.FILL
@@ -232,6 +240,16 @@ class QwertyKeyboardView(context: Context) : View(context) {
         color = textPrimaryColor
         textAlign = Paint.Align.CENTER
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    }
+    private val langActivePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = textPrimaryColor
+        textAlign = Paint.Align.LEFT
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    }
+    private val langInactivePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = textSecondaryColor
+        textAlign = Paint.Align.LEFT
+        typeface = Typeface.create("sans-serif", Typeface.NORMAL)
     }
 
     private val tempRect = RectF()
@@ -376,30 +394,89 @@ class QwertyKeyboardView(context: Context) : View(context) {
                 canvas.drawText(label, cx, cy, mainTextPaint)
             }
         } else {
-            val label = resolveFunctionalLabel(key, active)
-            mainTextPaint.textSize = when (key.kind) {
-                KeyKind.COMMA, KeyKind.PERIOD -> letterSize * 0.95f
-                KeyKind.SHIFT, KeyKind.BACKSPACE -> letterSize * 0.92f
-                else -> funcSize
-            }
-            mainTextPaint.color = when {
-                isCapsLock || isShiftOnce -> AndroidColor.WHITE
-                isSpaceSlide -> toggleActiveBorderColor
-                key.kind == KeyKind.SPACE -> textSecondaryColor
-                else -> textPrimaryColor
-            }
-            val cy = key.rect.centerY() - (mainTextPaint.ascent() + mainTextPaint.descent()) / 2f
-            canvas.drawText(label, cx, cy, mainTextPaint)
+            val iconSizePx = (key.rect.height() * 0.36f).coerceIn(19f * density, 23f * density).toInt()
+            when {
+                key.kind == KeyKind.SHIFT -> {
+                    val icon = if (shift == ShiftState.OFF) shiftOffIcon else shiftOnIcon
+                    val tint = if (shift == ShiftState.OFF) iconIdleColor else AndroidColor.WHITE
+                    val iconCy = if (isCapsLock) key.rect.centerY() - 2.5f * density else key.rect.centerY()
+                    drawCenteredIcon(canvas, icon, cx, iconCy, iconSizePx, tint)
 
-            // Crisp lock underline bar under Shift arrow when CapsLock is active.
-            if (isCapsLock) {
-                val barW = 14f * density
-                val barH = 2.5f * density
-                val barTop = key.rect.bottom - 7.5f * density
-                tempRect.set(cx - barW / 2f, barTop, cx + barW / 2f, barTop + barH)
-                canvas.drawRoundRect(tempRect, barH / 2f, barH / 2f, lockIndicatorPaint)
+                    if (isCapsLock) {
+                        val barW = 14f * density
+                        val barH = 2.5f * density
+                        val barTop = iconCy + iconSizePx / 2f + 1.5f * density
+                        tempRect.set(cx - barW / 2f, barTop, cx + barW / 2f, barTop + barH)
+                        canvas.drawRoundRect(tempRect, barH / 2f, barH / 2f, lockIndicatorPaint)
+                    }
+                }
+
+                key.kind == KeyKind.BACKSPACE -> {
+                    drawCenteredIcon(canvas, backspaceIcon, cx, key.rect.centerY(), iconSizePx, iconIdleColor)
+                }
+
+                key.kind == KeyKind.ENTER && enterAction == EnterAction.DEFAULT -> {
+                    drawCenteredIcon(canvas, enterIcon, cx, key.rect.centerY(), iconSizePx, textPrimaryColor)
+                }
+
+                key.kind == KeyKind.LANG -> {
+                    drawLangKey(canvas, key, funcSize)
+                }
+
+                else -> {
+                    val label = resolveFunctionalLabel(key, active)
+                    mainTextPaint.textSize = when (key.kind) {
+                        KeyKind.COMMA, KeyKind.PERIOD -> letterSize * 0.95f
+                        else -> funcSize
+                    }
+                    mainTextPaint.color = when {
+                        isSpaceSlide -> toggleActiveBorderColor
+                        key.kind == KeyKind.SPACE -> textSecondaryColor
+                        else -> textPrimaryColor
+                    }
+                    val cy = key.rect.centerY() - (mainTextPaint.ascent() + mainTextPaint.descent()) / 2f
+                    canvas.drawText(label, cx, cy, mainTextPaint)
+                }
             }
         }
+    }
+
+    private fun drawCenteredIcon(
+        canvas: Canvas,
+        drawable: Drawable?,
+        cx: Float,
+        cy: Float,
+        sizePx: Int,
+        tintColor: Int,
+    ) {
+        val icon = drawable ?: return
+        val half = sizePx / 2
+        val left = (cx - half).toInt()
+        val top = (cy - half).toInt()
+        icon.setTint(tintColor)
+        icon.setBounds(left, top, left + sizePx, top + sizePx)
+        icon.draw(canvas)
+    }
+
+    private fun drawLangKey(canvas: Canvas, key: KeySpec, funcSize: Float) {
+        val activeText = if (lang == InputLang.PINYIN) "中" else "En"
+        val inactiveText = if (lang == InputLang.PINYIN) "/En" else "/中"
+
+        langActivePaint.textSize = if (lang == InputLang.PINYIN) funcSize * 1.12f else funcSize * 1.04f
+        langActivePaint.color = textPrimaryColor
+        langInactivePaint.textSize = funcSize * 0.72f
+        langInactivePaint.color = textSecondaryColor
+
+        val activeWidth = langActivePaint.measureText(activeText)
+        val inactiveWidth = langInactivePaint.measureText(inactiveText)
+        val gap = 1f * density
+        val totalWidth = activeWidth + gap + inactiveWidth
+
+        val startX = key.rect.centerX() - totalWidth / 2f
+        val baseline = key.rect.centerY() - (langActivePaint.ascent() + langActivePaint.descent()) / 2f
+
+        canvas.drawText(activeText, startX, baseline, langActivePaint)
+        canvas.drawText(inactiveText, startX + activeWidth + gap, baseline, langInactivePaint)
     }
 
     private fun drawPreviewBadge(canvas: Canvas, pointer: ActivePointer, textSize: Float) {
@@ -432,12 +509,6 @@ class QwertyKeyboardView(context: Context) : View(context) {
     }
 
     private fun resolveFunctionalLabel(key: KeySpec, active: ActivePointer?): String = when (key.kind) {
-        KeyKind.SHIFT -> when (shift) {
-            ShiftState.OFF -> "⇧"
-            ShiftState.ONCE -> "⬆"
-            ShiftState.CAPS_LOCK -> "⬆"
-        }
-        KeyKind.BACKSPACE -> "⌫"
         KeyKind.NUMBERS -> context.getString(R.string.key_123)
         KeyKind.SYMBOL -> context.getString(R.string.key_symbol)
         KeyKind.COMMA -> ","
@@ -449,11 +520,6 @@ class QwertyKeyboardView(context: Context) : View(context) {
         } else {
             context.getString(R.string.key_space_en)
         }
-        KeyKind.LANG -> if (lang == InputLang.PINYIN) {
-            context.getString(R.string.key_lang_zh)
-        } else {
-            context.getString(R.string.key_lang_en)
-        }
         KeyKind.ENTER -> when (enterAction) {
             EnterAction.GO -> context.getString(R.string.key_enter_go)
             EnterAction.SEARCH -> context.getString(R.string.key_enter_search)
@@ -462,7 +528,7 @@ class QwertyKeyboardView(context: Context) : View(context) {
             EnterAction.DONE -> context.getString(R.string.key_enter_done)
             EnterAction.DEFAULT -> context.getString(R.string.key_enter_default)
         }
-        KeyKind.LETTER -> key.primary
+        else -> key.primary
     }
 
     @SuppressLint("ClickableViewAccessibility")

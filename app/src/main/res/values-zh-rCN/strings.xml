@@ -23,8 +23,6 @@
     <string name="key_symbol">符</string>
     <string name="key_space_zh">全拼</string>
     <string name="key_space_en">English</string>
-    <string name="key_lang_zh">中/En</string>
-    <string name="key_lang_en">En/中</string>
     <string name="key_enter_default">回车</string>
     <string name="key_enter_go">前往</string>
     <string name="key_enter_search">搜索</string>

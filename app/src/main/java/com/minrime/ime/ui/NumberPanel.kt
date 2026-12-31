@@ -129,16 +129,30 @@ fun NumberPanel(
                     .weight(1f),
                 onClick = onSpace,
             )
-            PanelKeyButton(
-                text = resolveEnterLabel(enterAction),
-                containerColor = MinRimeColors.KeyAccentSurface,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                onClick = onEnter,
-            )
+            if (enterAction == EnterAction.DEFAULT) {
+                PanelIconKeyButton(
+                    iconRes = R.drawable.ic_enter,
+                    contentDescription = stringResource(R.string.key_enter_default),
+                    containerColor = MinRimeColors.KeyAccentSurface,
+                    iconTint = MinRimeColors.TextPrimary,
+                    iconSize = 21.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    onClick = onEnter,
+                )
+            } else {
+                PanelKeyButton(
+                    text = resolveEnterLabel(enterAction),
+                    containerColor = MinRimeColors.KeyAccentSurface,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    onClick = onEnter,
+                )
+            }
             PanelKeyButton(
                 text = stringResource(R.string.cursor_back),
                 containerColor = MinRimeColors.KeyFuncSurface,
