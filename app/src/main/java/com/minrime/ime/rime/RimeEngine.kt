@@ -265,6 +265,12 @@ class RimeEngine(context: Context) : RimeBackend {
             readContextLocked()
         }
 
+    override suspend fun fetchCandidates(maxCandidates: Int): RimeContext? =
+        withContext(dispatcher) {
+            if (!isReady) return@withContext null
+            readContextLocked(maxCandidates)
+        }
+
     override suspend fun clearComposition(): RimeContext =
         withContext(dispatcher) {
             if (!isReady) return@withContext RimeContext()
@@ -442,12 +448,28 @@ class RimeEngine(context: Context) : RimeBackend {
         sessionId = 0L
     }
 
-    private fun readContextLocked(): RimeContext {
-        val raw = RimeNative.nativeGetContextJson(sessionId, MAX_CANDIDATES) ?: return RimeContext()
-        return runCatching { json.decodeFromString<RimeContext>(raw) }.getOrDefault(RimeContext())
+    private fun readContextLocked(maxCandidates: Int = DEFAULT_CANDIDATES): RimeContext {
+        val raw = RimeNative.nativeGetContextJson(sessionId, maxCandidates) ?: return RimeContext()
+        val parsed = runCatching { json.decodeFromString<RimeContext>(raw) }.getOrDefault(RimeContext())
+        return formatContextComments(parsed)
     }
 
     companion object {
-        private const val MAX_CANDIDATES = 80
+        private const val DEFAULT_CANDIDATES = 24
+
+        internal fun formatContextComments(context: RimeContext): RimeContext {
+            if (context.candidates.isEmpty()) return context
+            var changed = false
+            val formatted = context.candidates.map { cand ->
+                val clean = if (cand.comment.isEmpty()) "" else CandidateCommentFormatter.format(cand.comment)
+                if (clean != cand.comment) {
+                    changed = true
+                    cand.copy(comment = clean)
+                } else {
+                    cand
+                }
+            }
+            return if (changed) context.copy(candidates = formatted) else context
+        }
     }
 }

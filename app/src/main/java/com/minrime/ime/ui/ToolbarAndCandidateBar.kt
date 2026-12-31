@@ -51,7 +51,6 @@ import com.minrime.ime.R
 import com.minrime.ime.core.ActivePanel
 import com.minrime.ime.core.ImeUiState
 import com.minrime.ime.data.PreeditPosition
-import com.minrime.ime.rime.CandidateCommentFormatter
 import com.minrime.ime.rime.RimeCandidate
 import kotlin.math.roundToInt
 
@@ -356,7 +355,7 @@ private fun CandidateStrip(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             itemsIndexed(candidates) { index, candidate ->
-                val comment = CandidateCommentFormatter.format(candidate.comment)
+                val comment = candidate.comment
                 Column(
                     modifier = Modifier
                         .fillMaxHeight()
@@ -491,7 +490,7 @@ fun ExpandedCandidatesPanel(
             verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             itemsIndexed(candidates) { index, candidate ->
-                val comment = CandidateCommentFormatter.format(candidate.comment)
+                val comment = candidate.comment
                 Column(
                     modifier = Modifier
                         .height(46.dp)

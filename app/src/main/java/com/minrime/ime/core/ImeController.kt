@@ -189,6 +189,7 @@ class ImeController(
             current.composing -> {
                 val result = rime.processKey(X11_KEY_BACKSPACE)
                 applyRimeResult(result.commitText, result.context)
+                refreshExpandedCandidatesIfNeeded()
             }
             current.hasPredictionOnly() -> {
                 val result = rime.processKey(X11_KEY_BACKSPACE)
@@ -285,10 +286,15 @@ class ImeController(
         _state.update { it.copy(pendingDelete = null) }
         val ctx = rime.deleteCandidate(pending.index)
         applyContext(ctx)
+        refreshExpandedCandidatesIfNeeded()
     }
 
-    fun toggleExpandCandidates() {
-        _state.update { it.copy(candidatesExpanded = !it.candidatesExpanded) }
+    suspend fun toggleExpandCandidates() = actionMutex.withLock {
+        val nextExpanded = !_state.value.candidatesExpanded
+        _state.update { it.copy(candidatesExpanded = nextExpanded) }
+        if (nextExpanded && _state.value.candidates.isNotEmpty()) {
+            rime.fetchCandidates(EXPANDED_CANDIDATES)?.let { applyContext(it) }
+        }
     }
 
     suspend fun openPanel(panel: ActivePanel) = actionMutex.withLock {
@@ -428,6 +434,12 @@ class ImeController(
         applyContext(context)
     }
 
+    private suspend fun refreshExpandedCandidatesIfNeeded() {
+        if (_state.value.candidatesExpanded && _state.value.candidates.isNotEmpty()) {
+            rime.fetchCandidates(EXPANDED_CANDIDATES)?.let { applyContext(it) }
+        }
+    }
+
     private fun applyContext(context: RimeContext) {
         // Align with fcitx5-rime Android (PreeditMode::No): keep preedit inside MinRime's UI and
         // only commit finalized text via commitText(). This guarantees compatibility with RustDesk,
@@ -462,6 +474,7 @@ class ImeController(
 
     companion object {
         private const val X11_KEY_BACKSPACE = 0xff08
+        private const val EXPANDED_CANDIDATES = 80
         private val PAIRED_BRACKET_SYMBOLS = setOf(
             "()", "（）", "[]", "【】", "{}", "《》", "<>", "「」",
             "『』", "\"\"", "“”", "''", "‘’", "〔〕", "〈〉", "〖〗",

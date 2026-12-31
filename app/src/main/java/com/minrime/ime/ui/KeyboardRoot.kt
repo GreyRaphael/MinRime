@@ -100,7 +100,7 @@ fun KeyboardRoot(
                     onConfirmDeleteCandidate = { scope.launch { controller.confirmDeleteCandidate() } },
                     onDismissDeleteCandidate = { controller.dismissDeleteCandidate() },
                     onCommitRawPreedit = { scope.launch { controller.onCommitRawPreedit() } },
-                    onToggleExpand = { controller.toggleExpandCandidates() },
+                    onToggleExpand = { scope.launch { controller.toggleExpandCandidates() } },
                 )
 
             when {
@@ -111,7 +111,7 @@ fun KeyboardRoot(
                         onSelect = { idx -> scope.launch { controller.onSelectCandidate(idx) } },
                         onLongPress = { idx, text -> controller.requestDeleteCandidate(idx, text) },
                         onBackspace = { scope.launch { controller.onBackspace() } },
-                        onCollapse = { controller.toggleExpandCandidates() },
+                        onCollapse = { scope.launch { controller.toggleExpandCandidates() } },
                     )
                 }
 

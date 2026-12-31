@@ -48,6 +48,7 @@ interface RimeBackend {
     suspend fun processKey(keycode: Int, mask: Int = 0): RimeKeyResult
     suspend fun selectCandidate(index: Int): RimeKeyResult
     suspend fun deleteCandidate(index: Int): RimeContext
+    suspend fun fetchCandidates(maxCandidates: Int): RimeContext? = null
     suspend fun clearComposition(): RimeContext
     suspend fun setInputMode(useEnglishSchema: Boolean, asciiDirect: Boolean)
     suspend fun flushUserData()

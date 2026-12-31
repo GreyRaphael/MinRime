@@ -515,4 +515,50 @@ class ImeControllerTest {
         assertEquals(listOf("A", "b"), sink.committed)
         assertEquals(ShiftState.OFF, ctrl.state.value.shift)
     }
+
+    @Test
+    fun toggleExpandCandidatesFetchesExpandedBatchOnDemand() = runTest {
+        var lastFetchedLimit = 0
+        val pagedRime = object : RimeBackend {
+            override val isReady: Boolean = true
+            override suspend fun processKey(keycode: Int, mask: Int) = RimeKeyResult(
+                handled = true,
+                context = RimeContext(
+                    composing = true,
+                    preedit = "a",
+                    candidates = (1..24).map { RimeCandidate("词$it") },
+                ),
+            )
+            override suspend fun fetchCandidates(maxCandidates: Int): RimeContext {
+                lastFetchedLimit = maxCandidates
+                return RimeContext(
+                    composing = true,
+                    preedit = "a",
+                    candidates = (1..maxCandidates).map { RimeCandidate("词$it") },
+                )
+            }
+            override suspend fun selectCandidate(index: Int) = RimeKeyResult(handled = false)
+            override suspend fun deleteCandidate(index: Int) = RimeContext()
+            override suspend fun clearComposition() = RimeContext()
+            override suspend fun setInputMode(useEnglishSchema: Boolean, asciiDirect: Boolean) {}
+            override suspend fun flushUserData() {}
+        }
+
+        val ctrl = ImeController(pagedRime, FakeSink())
+        ctrl.onPrimaryLetter('a')
+        assertEquals(24, ctrl.state.value.candidates.size)
+        assertEquals(0, lastFetchedLimit)
+
+        // Expanding triggers on-demand 80-candidate fetch.
+        ctrl.toggleExpandCandidates()
+        assertTrue(ctrl.state.value.candidatesExpanded)
+        assertEquals(80, lastFetchedLimit)
+        assertEquals(80, ctrl.state.value.candidates.size)
+
+        // Collapsing does not trigger an extra Rime fetch.
+        lastFetchedLimit = 0
+        ctrl.toggleExpandCandidates()
+        assertFalse(ctrl.state.value.candidatesExpanded)
+        assertEquals(0, lastFetchedLimit)
+    }
 }
