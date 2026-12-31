@@ -134,7 +134,7 @@ class ImeController(
         }
         commitComposingBeforeDirectText()
         sink.commitText(text)
-        if (text == "()") {
+        if (text in PAIRED_BRACKET_SYMBOLS) {
             cursorHandler.moveHorizontal(-1)
         }
         true
@@ -327,6 +327,9 @@ class ImeController(
 
     fun onSymbolSelected(symbol: String) {
         sink.commitText(symbol)
+        if (symbol in PAIRED_BRACKET_SYMBOLS) {
+            cursorHandler.moveHorizontal(-1)
+        }
         if (!_state.value.symbolLocked) {
             backToQwerty()
         }
@@ -459,5 +462,9 @@ class ImeController(
 
     companion object {
         private const val X11_KEY_BACKSPACE = 0xff08
+        private val PAIRED_BRACKET_SYMBOLS = setOf(
+            "()", "（）", "[]", "【】", "{}", "《》", "<>", "「」",
+            "『』", "\"\"", "“”", "''", "‘’", "〔〕", "〈〉", "〖〗",
+        )
     }
 }

@@ -14,7 +14,9 @@ import com.minrime.ime.rime.RimeBackend
 import com.minrime.ime.rime.RimeCandidate
 import com.minrime.ime.rime.RimeContext
 import com.minrime.ime.rime.RimeKeyResult
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -466,5 +468,51 @@ class ImeControllerTest {
         assertEquals(listOf("你好", "()"), sink.committed)
         assertEquals(listOf(KeyEvent.KEYCODE_DPAD_LEFT to 0), sink.keyEvents)
         assertFalse(ctrl.state.value.composing)
+    }
+
+    @Test
+    fun symbolPanelPairedBracketsMoveCursorInsideWhileSingleSymbolsDoNot() = runTest {
+        val sink = FakeSink()
+        val ctrl = ImeController(FakeRime(), sink)
+
+        ctrl.openPanel(ActivePanel.SYMBOL)
+        ctrl.onSymbolSelected("【】")
+        assertEquals(listOf("【】"), sink.committed)
+        assertEquals(listOf(KeyEvent.KEYCODE_DPAD_LEFT to 0), sink.keyEvents)
+
+        ctrl.openPanel(ActivePanel.SYMBOL)
+        ctrl.onSymbolSelected("—")
+        assertEquals(listOf("【】", "—"), sink.committed)
+        assertEquals(1, sink.keyEvents.size)
+    }
+
+    @Test
+    fun concurrentRapidKeystrokesSerializeShiftOnceWithoutDoubleUppercase() = runTest {
+        val slowRime = object : RimeBackend {
+            override val isReady: Boolean = true
+            val received = mutableListOf<Char>()
+            override suspend fun processKey(keycode: Int, mask: Int): RimeKeyResult {
+                yield()
+                received += keycode.toChar()
+                return RimeKeyResult(handled = false)
+            }
+            override suspend fun selectCandidate(index: Int) = RimeKeyResult(handled = false)
+            override suspend fun deleteCandidate(index: Int) = RimeContext()
+            override suspend fun clearComposition() = RimeContext()
+            override suspend fun setInputMode(useEnglishSchema: Boolean, asciiDirect: Boolean) {}
+            override suspend fun flushUserData() {}
+        }
+        val sink = FakeSink()
+        val ctrl = ImeController(slowRime, sink)
+
+        ctrl.onShiftTap()
+        val first = launch { ctrl.onPrimaryLetter('a') }
+        val second = launch { ctrl.onPrimaryLetter('b') }
+        first.join()
+        second.join()
+
+        assertEquals(listOf('A', 'b'), slowRime.received)
+        assertEquals(listOf("A", "b"), sink.committed)
+        assertEquals(ShiftState.OFF, ctrl.state.value.shift)
     }
 }

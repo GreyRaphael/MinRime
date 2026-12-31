@@ -10,18 +10,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -75,7 +72,7 @@ fun ClipboardPanel(
                             .clip(RoundedCornerShape(8.dp))
                             .background(MinRimeColors.KeySurface)
                             .clickable { onSelectItem(clipText) }
-                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                            .padding(start = 12.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
@@ -86,15 +83,8 @@ fun ClipboardPanel(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
-                        Spacer(Modifier.width(8.dp))
-                        Icon(
-                            painter = painterResource(R.drawable.ic_close),
-                            contentDescription = stringResource(R.string.action_delete),
-                            tint = MinRimeColors.TextSecondary,
-                            modifier = Modifier
-                                .size(18.dp)
-                                .clickable { onDeleteItem(index) },
-                        )
+                        Spacer(Modifier.width(4.dp))
+                        DeleteIconButton(onClick = { onDeleteItem(index) })
                     }
                 }
             }

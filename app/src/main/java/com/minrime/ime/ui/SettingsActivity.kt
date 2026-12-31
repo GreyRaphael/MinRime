@@ -626,7 +626,7 @@ private fun SettingsScreen(
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(8.dp))
                                     .background(MinRimeColors.KeySurface)
-                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    .padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
@@ -637,15 +637,8 @@ private fun SettingsScreen(
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f),
                                 )
-                                Spacer(Modifier.width(8.dp))
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_close),
-                                    contentDescription = stringResource(R.string.action_delete),
-                                    tint = MinRimeColors.TextSecondary,
-                                    modifier = Modifier
-                                        .size(18.dp)
-                                        .clickable { container.phrases.deleteAt(idx) },
-                                )
+                                Spacer(Modifier.width(4.dp))
+                                DeleteIconButton(onClick = { container.phrases.deleteAt(idx) })
                             }
                         }
                     }

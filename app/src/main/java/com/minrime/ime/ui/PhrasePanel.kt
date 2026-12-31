@@ -77,7 +77,7 @@ fun PhrasePanel(
                             .clip(RoundedCornerShape(8.dp))
                             .background(MinRimeColors.KeySurface)
                             .clickable { onSelectPhrase(text) }
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                            .padding(start = 12.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
@@ -88,15 +88,8 @@ fun PhrasePanel(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
-                        Spacer(Modifier.width(8.dp))
-                        Icon(
-                            painter = painterResource(R.drawable.ic_close),
-                            contentDescription = stringResource(R.string.action_delete),
-                            tint = MinRimeColors.TextSecondary,
-                            modifier = Modifier
-                                .size(18.dp)
-                                .clickable { onDeletePhrase(index) },
-                        )
+                        Spacer(Modifier.width(4.dp))
+                        DeleteIconButton(onClick = { onDeletePhrase(index) })
                     }
                 }
             }

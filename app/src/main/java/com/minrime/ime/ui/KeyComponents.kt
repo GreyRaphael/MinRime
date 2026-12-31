@@ -192,6 +192,27 @@ fun MinRimeSwitch(
 }
 
 @Composable
+fun DeleteIconButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .size(34.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_close),
+            contentDescription = stringResource(R.string.action_delete),
+            tint = MinRimeColors.TextSecondary,
+            modifier = Modifier.size(18.dp),
+        )
+    }
+}
+
+@Composable
 fun rimeStatusLabel(status: RimeEngineStatus): String = when (status) {
     is RimeEngineStatus.Ready -> stringResource(R.string.settings_dict_status_ready, status.schemaName)
     RimeEngineStatus.Deploying -> stringResource(R.string.settings_dict_importing)
