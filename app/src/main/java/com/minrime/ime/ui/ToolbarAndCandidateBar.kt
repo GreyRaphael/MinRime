@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
@@ -302,6 +303,12 @@ private fun CandidateStrip(
     onToggleExpand: () -> Unit,
 ) {
     val anyHasComment = candidates.any { it.comment.isNotBlank() }
+    val listState = rememberLazyListState()
+    LaunchedEffect(candidates) {
+        if (listState.firstVisibleItemIndex != 0 || listState.firstVisibleItemScrollOffset != 0) {
+            listState.scrollToItem(0)
+        }
+    }
 
     Row(
         modifier = Modifier
@@ -347,6 +354,7 @@ private fun CandidateStrip(
         }
 
         LazyRow(
+            state = listState,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight(),

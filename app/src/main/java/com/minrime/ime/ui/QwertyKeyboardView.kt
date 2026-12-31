@@ -312,7 +312,6 @@ class QwertyKeyboardView(context: Context) : View(context) {
         // Draw strictly within this View's bounds; canvas.drawColor() would overdraw sibling Compose layers.
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
 
-        val pressedKeys = activePointers.values.associateBy { it.key }
         val rowHeight = rows.firstOrNull()?.firstOrNull()?.rect?.height() ?: return
 
         val letterSize = (rowHeight * 0.40f).coerceIn(15f * density, 22f * density)
@@ -320,18 +319,28 @@ class QwertyKeyboardView(context: Context) : View(context) {
         val subSize = (rowHeight * 0.195f).coerceIn(9.5f * density, 11.5f * density)
         subTextPaint.textSize = subSize
 
+        val hasActive = activePointers.isNotEmpty()
         for (row in rows) {
             for (key in row) {
-                val active = pressedKeys[key]
+                val active = if (hasActive) findActivePointer(key) else null
                 drawKey(canvas, key, active, letterSize, funcSize)
             }
         }
 
-        for (pointer in activePointers.values) {
-            if (pointer.key.kind == KeyKind.LETTER) {
-                drawPreviewBadge(canvas, pointer, letterSize * 1.25f)
+        if (hasActive) {
+            for (pointer in activePointers.values) {
+                if (pointer.key.kind == KeyKind.LETTER) {
+                    drawPreviewBadge(canvas, pointer, letterSize * 1.25f)
+                }
             }
         }
+    }
+
+    private fun findActivePointer(key: KeySpec): ActivePointer? {
+        for (pointer in activePointers.values) {
+            if (pointer.key === key) return pointer
+        }
+        return null
     }
 
     private fun drawKey(
@@ -541,7 +550,7 @@ class QwertyKeyboardView(context: Context) : View(context) {
                 val y = event.getY(idx)
                 val hit = findKeyAt(x, y) ?: return true
 
-                if (hit.kind == KeyKind.LETTER) {
+                if (hit.kind == KeyKind.LETTER && activePointers.isNotEmpty()) {
                     val toSettle = activePointers.values
                         .filter { it.key.kind == KeyKind.LETTER && !it.isSwipingUp }
                         .toList()

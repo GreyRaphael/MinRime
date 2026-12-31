@@ -42,9 +42,6 @@ fun KeyboardRoot(
 ) {
     val uiState by controller.state.collectAsState()
     val settings by container.prefs.settingsFlow.collectAsState(initial = MinRimeSettings())
-    val phrases by container.phrases.phrases.collectAsState()
-    val clipboardItems by container.clipboard.history.collectAsState()
-    val rimeStatus by container.rimeEngine.status.collectAsState()
     val bottomInsetPx by bottomInsetPxFlow.collectAsState()
     val bottomInsetDp = with(LocalDensity.current) { bottomInsetPx.toDp() }
     var liveKeyboardHeightDp by remember(settings.keyboardHeightDp) {
@@ -166,6 +163,7 @@ fun KeyboardRoot(
                 }
 
                 uiState.panel == ActivePanel.PHRASE -> {
+                    val phrases by container.phrases.phrases.collectAsState()
                     PhrasePanel(
                         heightDp = settings.keyboardHeightDp,
                         phrases = phrases,
@@ -179,6 +177,7 @@ fun KeyboardRoot(
                 }
 
                 uiState.panel == ActivePanel.CLIPBOARD -> {
+                    val clipboardItems by container.clipboard.history.collectAsState()
                     ClipboardPanel(
                         heightDp = settings.keyboardHeightDp,
                         items = clipboardItems,
@@ -203,6 +202,7 @@ fun KeyboardRoot(
                 }
 
                 uiState.panel == ActivePanel.SETTINGS -> {
+                    val rimeStatus by container.rimeEngine.status.collectAsState()
                     QuickSettingsPanel(
                         heightDp = liveKeyboardHeightDp,
                         settings = settings,
