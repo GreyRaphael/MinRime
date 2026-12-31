@@ -333,15 +333,23 @@ class ImeControllerTest {
     }
 
     @Test
-    fun englishCandidatesUseRimeSchemaWhenEnabledAndBypassOnPasswordOrToggleOff() = runTest {
+    fun englishCandidatesDefaultOffAndUseRimeSchemaWhenEnabledWithPasswordBypass() = runTest {
         val rime = FakeRime(hasEnglishSchema = true, englishSchemaProvidesSmartSpacing = false)
         val sink = FakeSink()
         val ctrl = ImeController(rime, sink)
 
-        // Normal text field -> switch to English -> uses English Rime schema for candidates.
+        // Default is OFF -> switching to English uses direct ASCII even when an English schema exists.
         ctrl.onStartInput(InputType.TYPE_CLASS_TEXT, EditorInfo.IME_ACTION_NONE)
         ctrl.onToggleLanguage()
         assertEquals(InputLang.ENGLISH, ctrl.state.value.lang)
+        assertFalse(rime.useEnglishSchema)
+        assertTrue(rime.asciiDirect)
+        ctrl.onPrimaryLetter('a')
+        assertEquals(listOf("a"), sink.committed)
+        assertFalse(ctrl.state.value.composing)
+
+        // Enable English candidates -> switches into English Rime schema.
+        ctrl.setEnglishCandidatesEnabled(true)
         assertTrue(rime.useEnglishSchema)
         assertFalse(rime.asciiDirect)
 
@@ -352,9 +360,9 @@ class ImeControllerTest {
 
         // Space commits candidate + trailing space for non-smart-spacing schemas (melt_eng).
         ctrl.onSpace()
-        assertEquals(listOf("hi", " "), sink.committed)
+        assertEquals(listOf("a", "hi", " "), sink.committed)
 
-        // Turning English candidates OFF immediately switches to direct ASCII.
+        // Turning English candidates OFF immediately switches back to direct ASCII.
         ctrl.setEnglishCandidatesEnabled(false)
         assertFalse(rime.useEnglishSchema)
         assertTrue(rime.asciiDirect)
@@ -381,6 +389,7 @@ class ImeControllerTest {
         val sink = FakeSink()
         val ctrl = ImeController(rime, sink)
 
+        ctrl.setEnglishCandidatesEnabled(true)
         ctrl.onStartInput(InputType.TYPE_CLASS_TEXT, EditorInfo.IME_ACTION_NONE)
         ctrl.onToggleLanguage()
         ctrl.onPrimaryLetter('h')

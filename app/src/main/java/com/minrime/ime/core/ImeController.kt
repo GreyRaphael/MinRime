@@ -23,7 +23,7 @@ class ImeController(
     val state: StateFlow<ImeUiState> = _state.asStateFlow()
 
     private var preferredLang: InputLang = InputLang.PINYIN
-    private var englishCandidatesEnabled: Boolean = true
+    private var englishCandidatesEnabled: Boolean = false
     private var forceDirectEnglish: Boolean = false
 
     suspend fun setEnglishCandidatesEnabled(enabled: Boolean) {
