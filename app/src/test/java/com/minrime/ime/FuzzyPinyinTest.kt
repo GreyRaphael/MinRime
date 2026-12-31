@@ -8,10 +8,17 @@ import com.minrime.ime.rime.FuzzyRule
 import com.minrime.ime.rime.RimeFeatureOptions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
 
 class FuzzyPinyinTest {
+
+    @get:Rule
+    val tempFolder = TemporaryFolder()
 
     @Test
     fun generatesSpellerAlgebraWhenEnabled() {
@@ -81,5 +88,78 @@ class FuzzyPinyinTest {
         assertEquals(PreeditPosition.TOP_BAR, PreeditPosition.fromPref(null))
         assertEquals(PreeditPosition.TOP_BAR, PreeditPosition.fromPref("top_bar"))
         assertEquals(PreeditPosition.INLINE_LEFT, PreeditPosition.fromPref("inline_left"))
+    }
+
+    @Test
+    fun injectsUserPredictIntoWanxiangLiteCustomPatchWithoutDuplicatingBase() {
+        val userDir = tempFolder.newFolder("rime_user")
+        File(userDir, "lua/wanxiang").mkdirs()
+        File(userDir, "lua/wanxiang/user_predict.lua").writeText("-- predict lua\n")
+
+        File(userDir, "wanxiang_lite.schema.yaml").writeText(
+            """
+            schema:
+              schema_id: wanxiang_lite
+            engine:
+              processors:
+                - lua_processor@*wanxiang.super_processor  # comment
+                - lua_processor@*wanxiang.unicode_conversion*P
+                - lua_processor@*wanxiang.super_english*P
+                - ascii_composer
+              translators:
+                - punct_translator
+                - script_translator
+              filters:
+                - lua_filter@*wanxiang.super_lookup
+                - lua_filter@*wanxiang.auto_phrase
+                - lua_filter@*wanxiang.custom_phrase
+                - lua_filter@*wanxiang.super_comment_preedit
+                - uniquifier
+            """.trimIndent(),
+        )
+
+        val changedFirst = FuzzyPinyinPatchWriter.writeSchemaPatch(
+            userDir = userDir,
+            schemaId = "wanxiang_lite",
+            fuzzy = FuzzyPinyinConfig(enabled = false),
+        )
+        assertTrue(changedFirst)
+
+        val changedSecond = FuzzyPinyinPatchWriter.writeSchemaPatch(
+            userDir = userDir,
+            schemaId = "wanxiang_lite",
+            fuzzy = FuzzyPinyinConfig(enabled = false),
+        )
+        assertFalse(changedSecond)
+
+        val liteCustom = File(userDir, "wanxiang_lite.custom.yaml").readText()
+        assertTrue(liteCustom.contains("switches/@next:"))
+        assertTrue(liteCustom.contains("options: [user_predict_off, user_predict_reorder, user_predict_post]"))
+        assertTrue(liteCustom.contains("engine/processors/@before 2: lua_processor@*wanxiang.user_predict*P"))
+        assertTrue(liteCustom.contains("engine/translators/@before 0: lua_translator@*wanxiang.user_predict*T"))
+        assertTrue(liteCustom.contains("engine/filters/@before 3: lua_filter@*wanxiang.user_predict*F"))
+        assertTrue(liteCustom.contains("user_predict/db_name: predict"))
+
+        // Base wanxiang.schema.yaml already wires user_predict -> must NOT duplicate.
+        File(userDir, "wanxiang.schema.yaml").writeText(
+            """
+            engine:
+              processors:
+                - lua_processor@*wanxiang.user_predict*P
+              translators:
+                - lua_translator@*wanxiang.user_predict*T
+              filters:
+                - lua_filter@*wanxiang.user_predict*F
+            """.trimIndent(),
+        )
+        assertNull(FuzzyPinyinPatchWriter.resolveUserPredictInjection(userDir, "wanxiang"))
+
+        // Non-Wanxiang schemas must never receive Wanxiang Lua injection.
+        File(userDir, "rime_ice.schema.yaml").writeText("engine:\n  processors:\n    - ascii_composer\n")
+        assertNull(FuzzyPinyinPatchWriter.resolveUserPredictInjection(userDir, "rime_ice"))
+
+        // If user_predict.lua is absent on disk, do not inject broken component references.
+        File(userDir, "lua/wanxiang/user_predict.lua").delete()
+        assertNull(FuzzyPinyinPatchWriter.resolveUserPredictInjection(userDir, "wanxiang_lite"))
     }
 }

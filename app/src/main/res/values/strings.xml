@@ -103,8 +103,8 @@
     <string name="settings_feature_predict_reorder">Reorder</string>
     <string name="settings_feature_predict_post">Suggest</string>
     <string name="settings_feature_predict_desc_off">Context ranking and next-word prediction disabled</string>
-    <string name="settings_feature_predict_desc_reorder">Silently rank candidates by context without popup bar</string>
-    <string name="settings_feature_predict_desc_post">Context ranking plus next-word suggestions after commit</string>
+    <string name="settings_feature_predict_desc_reorder">Self-learns your word pairs and silently promotes matching candidates when typing next pinyin (no popup)</string>
+    <string name="settings_feature_predict_desc_post">Self-learns your word pairs and pops up learned next-word candidates immediately after commit</string>
     <string name="settings_feature_preedit_position">Pinyin Preedit Display</string>
     <string name="settings_feature_preedit_inline">Left Inline</string>
     <string name="settings_feature_preedit_top">Floating Tab</string>

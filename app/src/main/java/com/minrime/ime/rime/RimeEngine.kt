@@ -84,8 +84,10 @@ class RimeEngine(context: Context) : RimeBackend {
                 val detected = preferredSchemaId.ifBlank {
                     DictImporter.detectPrimaryFullPinyinSchema(userDir).orEmpty()
                 }
-                if (detected.isNotBlank()) {
+                val patchChanged = if (detected.isNotBlank()) {
                     ensureSchemaPatchAndDefault(detected, fuzzy, features)
+                } else {
+                    false
                 }
 
                 if (!started) {
@@ -99,6 +101,16 @@ class RimeEngine(context: Context) : RimeBackend {
                         return@withContext
                     }
                     started = true
+                    if (patchChanged && detected.isNotBlank()) {
+                        val builtSchema = File(userDir, "build/$detected.schema.yaml")
+                        val customPatch = File(userDir, "$detected.custom.yaml")
+                        if (!builtSchema.isFile || builtSchema.lastModified() < customPatch.lastModified()) {
+                            RimeNative.nativeDeploy()
+                        }
+                    }
+                } else if (patchChanged && detected.isNotBlank()) {
+                    destroyCurrentSession()
+                    RimeNative.nativeDeploy()
                 }
                 recreateSessionAndSelect(detected)
             } catch (t: Throwable) {
@@ -175,26 +187,31 @@ class RimeEngine(context: Context) : RimeBackend {
 
     suspend fun applyFeatureOptions(features: RimeFeatureOptions) {
         withContext(dispatcher) {
-            val patchChanged = currentFeatures.keyCorrection != features.keyCorrection ||
+            val targetSchema = primarySchemaId.ifBlank {
+                DictImporter.detectPrimaryFullPinyinSchema(userDir).orEmpty()
+            }
+            val patchFlagsChanged = currentFeatures.keyCorrection != features.keyCorrection ||
                 currentFeatures.autoEncodeWords != features.autoEncodeWords
             currentFeatures = features
 
-            if (sessionId != 0L && started) {
-                applySessionOptionsForSchema(sessionId, currentSessionSchemaId.ifBlank { primarySchemaId })
-            }
-
-            if (patchChanged) {
-                val targetSchema = primarySchemaId.ifBlank {
-                    DictImporter.detectPrimaryFullPinyinSchema(userDir).orEmpty()
-                }
-                if (targetSchema.isBlank()) return@withContext
+            val patchFileUpdated = if (targetSchema.isNotBlank() &&
+                (patchFlagsChanged || features.contextPredictMode != ContextPredictMode.OFF)
+            ) {
                 val gram = findInstalledGramName()
                 FuzzyPinyinPatchWriter.writeSchemaPatch(userDir, targetSchema, currentFuzzy, gram, features)
-                if (started) {
-                    _status.value = RimeEngineStatus.Deploying
-                    destroyCurrentSession()
-                    redeployOrStartup(targetSchema)
-                }
+            } else {
+                false
+            }
+
+            if ((patchFlagsChanged || patchFileUpdated) && targetSchema.isNotBlank() && started) {
+                _status.value = RimeEngineStatus.Deploying
+                destroyCurrentSession()
+                redeployOrStartup(targetSchema)
+                return@withContext
+            }
+
+            if (sessionId != 0L && started) {
+                applySessionOptionsForSchema(sessionId, currentSessionSchemaId.ifBlank { primarySchemaId })
             }
         }
     }
@@ -283,12 +300,12 @@ class RimeEngine(context: Context) : RimeBackend {
         schemaId: String,
         fuzzy: FuzzyPinyinConfig,
         features: RimeFeatureOptions,
-    ) {
+    ): Boolean {
         val detectedEnglish = DictImporter.detectEnglishSchema(userDir)
         DictImporter.writeDefaultCustomYaml(userDir, schemaId, detectedEnglish)
         // Only writes when missing or content differs, so existing installs pick up patch updates
         // cleanly without triggering unnecessary redeploys on normal startups.
-        FuzzyPinyinPatchWriter.writeSchemaPatch(userDir, schemaId, fuzzy, findInstalledGramName(), features)
+        return FuzzyPinyinPatchWriter.writeSchemaPatch(userDir, schemaId, fuzzy, findInstalledGramName(), features)
     }
 
     private fun findInstalledGramName(): String? =

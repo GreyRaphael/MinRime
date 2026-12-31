@@ -103,8 +103,8 @@
     <string name="settings_feature_predict_reorder">上下文调频</string>
     <string name="settings_feature_predict_post">弹出联想</string>
     <string name="settings_feature_predict_desc_off">关闭上下文调频与上屏后联想</string>
-    <string name="settings_feature_predict_desc_reorder">仅根据前文静默调频，不弹出联想条，顶栏零干扰</string>
-    <string name="settings_feature_predict_desc_post">包含上下文调频，并在上屏后弹出下一词联想</string>
+    <string name="settings_feature_predict_desc_reorder">自动学习常用词对，下次输入同码拼音时静默调频置顶（不弹出联想条）</string>
+    <string name="settings_feature_predict_desc_post">自动学习常用词对，下次上屏前词后立即弹出下一词联想供点选</string>
     <string name="settings_feature_preedit_position">拼音编码位置</string>
     <string name="settings_feature_preedit_inline">候选栏左侧</string>
     <string name="settings_feature_preedit_top">悬浮耳贴</string>

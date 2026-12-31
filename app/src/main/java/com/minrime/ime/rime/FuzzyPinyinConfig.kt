@@ -100,11 +100,20 @@ data class RimeFeatureOptions(
     val autoEncodeWords: Boolean = false,
 )
 
+data class UserPredictInjection(
+    val processorIndex: Int = 2,
+    val filterIndex: Int = 3,
+)
+
 object FuzzyPinyinPatchWriter {
 
     /**
      * Writes or updates MinRime-managed <schemaId>.custom.yaml to enforce user dictionary learning,
-     * feature patches, schema-aware comment hints, optional language model, and optional fuzzy pinyin.
+     * feature patches, schema-aware comment hints, optional Wanxiang user_predict wiring (for
+     * wanxiang_lite which bundles lua/wanxiang/user_predict.lua without mounting it in its schema),
+     * optional language model, and optional fuzzy pinyin.
+     *
+     * @return true if the patch file was created or updated on disk.
      */
     fun writeSchemaPatch(
         userDir: File,
@@ -112,13 +121,97 @@ object FuzzyPinyinPatchWriter {
         fuzzy: FuzzyPinyinConfig,
         grammarModelName: String? = null,
         features: RimeFeatureOptions = RimeFeatureOptions(),
-    ) {
-        if (schemaId.isBlank()) return
+    ): Boolean {
+        if (schemaId.isBlank()) return false
         val file = File(userDir, "$schemaId.custom.yaml")
-        val content = buildPatchYaml(fuzzy, grammarModelName, schemaId, features)
+        val userPredictInjection = resolveUserPredictInjection(userDir, schemaId)
+        val content = buildPatchYaml(
+            fuzzy = fuzzy,
+            grammarModelName = grammarModelName,
+            schemaId = schemaId,
+            features = features,
+            userPredictInjection = userPredictInjection,
+        )
         if (!file.isFile || file.readText(Charsets.UTF_8) != content) {
             file.writeText(content, Charsets.UTF_8)
+            return true
         }
+        return false
+    }
+
+    internal fun resolveUserPredictInjection(userDir: File, schemaId: String): UserPredictInjection? {
+        if (!schemaId.startsWith("wanxiang")) return null
+        if (!File(userDir, "lua/wanxiang/user_predict.lua").isFile) return null
+        val schemaFile = File(userDir, "$schemaId.schema.yaml")
+        if (!schemaFile.isFile) return null
+
+        val lines = runCatching { schemaFile.readLines(Charsets.UTF_8) }.getOrDefault(emptyList())
+        val alreadyMounted = lines.any { raw ->
+            val code = raw.substringBefore('#')
+            code.contains("wanxiang.user_predict")
+        }
+        if (alreadyMounted) return null
+
+        val processorIndex = findEngineListItemIndex(lines, "processors", "wanxiang.super_english*P")
+            ?: findEngineListItemIndex(lines, "processors", "ascii_composer")
+            ?: 0
+        val filterIndex = findEngineListItemIndex(lines, "filters", "wanxiang.super_comment_preedit")
+            ?: 0
+        return UserPredictInjection(
+            processorIndex = processorIndex,
+            filterIndex = filterIndex,
+        )
+    }
+
+    internal fun findEngineListItemIndex(
+        lines: List<String>,
+        sectionName: String,
+        needle: String,
+    ): Int? {
+        var inEngine = false
+        var inSection = false
+        var sectionIndent = -1
+        var itemIndex = 0
+
+        for (rawLine in lines) {
+            val codeLine = rawLine.substringBefore('#')
+            if (codeLine.isBlank()) continue
+            val indent = codeLine.indexOfFirst { it != ' ' && it != '\t' }.coerceAtLeast(0)
+            val trimmed = codeLine.trim()
+
+            if (!inEngine) {
+                if (indent == 0 && trimmed == "engine:") {
+                    inEngine = true
+                }
+                continue
+            }
+
+            if (indent == 0) {
+                break
+            }
+
+            if (!inSection) {
+                if (trimmed == "$sectionName:") {
+                    inSection = true
+                    sectionIndent = indent
+                    itemIndex = 0
+                }
+                continue
+            }
+
+            if (indent < sectionIndent || (indent == sectionIndent && !trimmed.startsWith("-"))) {
+                break
+            }
+
+            if (trimmed.startsWith("-")) {
+                val value = trimmed.removePrefix("-").trim()
+                if (value.contains(needle)) {
+                    return itemIndex
+                }
+                itemIndex++
+            }
+        }
+        return null
     }
 
     fun buildPatchYaml(
@@ -126,6 +219,7 @@ object FuzzyPinyinPatchWriter {
         grammarModelName: String? = null,
         schemaId: String = "",
         features: RimeFeatureOptions = RimeFeatureOptions(),
+        userPredictInjection: UserPredictInjection? = null,
     ): String = buildString {
         appendLine("# Auto-managed by MinRime")
         appendLine("patch:")
@@ -147,6 +241,21 @@ object FuzzyPinyinPatchWriter {
             else -> {
                 appendLine("  translator/spelling_hints: 8")
             }
+        }
+        if (userPredictInjection != null) {
+            appendLine("  switches/@next:")
+            appendLine("    options: [user_predict_off, user_predict_reorder, user_predict_post]")
+            appendLine("    states: [关闭预测, 上下文调频, 弹出预测]")
+            appendLine("  engine/processors/@before ${userPredictInjection.processorIndex}: lua_processor@*wanxiang.user_predict*P")
+            appendLine("  engine/translators/@before 0: lua_translator@*wanxiang.user_predict*T")
+            appendLine("  engine/filters/@before ${userPredictInjection.filterIndex}: lua_filter@*wanxiang.user_predict*F")
+            appendLine("  super_processor/enable_predict_space: true")
+            appendLine("  user_predict/db_name: predict")
+            appendLine("  user_predict/max_candidates: 5")
+            appendLine("  user_predict/max_predictions: 3")
+            appendLine("  user_predict/enable_fallback_reorder: false")
+            appendLine("  user_predict/context_timeout: 10000")
+            appendLine("  user_predict/max_context_length: 8")
         }
         if (!grammarModelName.isNullOrBlank()) {
             appendLine("  grammar/language: $grammarModelName")
