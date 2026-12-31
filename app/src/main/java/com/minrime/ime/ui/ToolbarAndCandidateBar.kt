@@ -74,8 +74,8 @@ private val CandidateCommentTextStyle = TextStyle(
 )
 
 private val CandidateWordTextStyle = TextStyle(
-    fontSize = 16.sp,
-    lineHeight = 18.sp,
+    fontSize = 18.5.sp,
+    lineHeight = 20.5.sp,
     lineHeightStyle = CompactLineHeightStyle,
 )
 
@@ -376,7 +376,7 @@ private fun CandidateStrip(
                             start = 9.dp,
                             end = 9.dp,
                             top = 3.dp,
-                            bottom = if (anyHasComment) 7.dp else 3.dp,
+                            bottom = if (anyHasComment) 6.dp else 3.dp,
                         ),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = if (anyHasComment) Arrangement.Bottom else Arrangement.Center,
@@ -501,7 +501,7 @@ fun ExpandedCandidatesPanel(
                 val comment = candidate.comment
                 Column(
                     modifier = Modifier
-                        .height(46.dp)
+                        .height(48.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .background(MinRimeColors.KeySurface)
                         .combinedClickable(
@@ -529,7 +529,7 @@ fun ExpandedCandidatesPanel(
                     Text(
                         text = candidate.text,
                         color = if (index == 0) MinRimeColors.Accent else MinRimeColors.TextPrimary,
-                        style = CandidateWordTextStyle.copy(fontSize = 15.sp, lineHeight = 17.sp),
+                        style = CandidateWordTextStyle.copy(fontSize = 17.sp, lineHeight = 19.sp),
                         fontWeight = if (index == 0) FontWeight.SemiBold else FontWeight.Normal,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
