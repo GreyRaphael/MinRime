@@ -18,9 +18,7 @@ object RimeNative {
     }
 
     external fun nativeStartup(sharedDir: String, userDir: String, appName: String): Boolean
-    external fun nativeFinalize()
     external fun nativeDeploy(): Boolean
-    external fun nativeSyncUserData(): Boolean
     external fun nativeCreateSession(): Long
     external fun nativeDestroySession(sessionId: Long)
     external fun nativeProcessKey(sessionId: Long, keycode: Int, mask: Int): Boolean
@@ -33,5 +31,4 @@ object RimeNative {
     external fun nativeGetCurrentSchema(sessionId: Long): String?
     external fun nativeGetSchemaListJson(): String
     external fun nativeSetOption(sessionId: Long, option: String, value: Boolean)
-    external fun nativeGetOption(sessionId: Long, option: String): Boolean
 }

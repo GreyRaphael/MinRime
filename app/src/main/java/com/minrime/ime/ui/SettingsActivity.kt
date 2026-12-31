@@ -205,7 +205,7 @@ private fun SettingsScreen(
 
             SettingsActivity.ACTION_MANAGE_PHRASES -> {
                 onConsumeAction()
-                listState.animateScrollToItem(5)
+                listState.animateScrollToItem(PHRASES_SECTION_INDEX)
             }
         }
     }
@@ -278,17 +278,8 @@ private fun SettingsScreen(
             // 1. Dictionary & Rime Engine
             item {
                 SettingsCard(title = stringResource(R.string.settings_section_dict)) {
-                    val statusLabel = when (val st = rimeStatus) {
-                        is RimeEngineStatus.Ready -> stringResource(R.string.settings_dict_status_ready, st.schemaName)
-                        RimeEngineStatus.Deploying -> stringResource(R.string.settings_dict_importing)
-                        RimeEngineStatus.NativeMissing -> stringResource(R.string.msg_native_unavailable)
-                        is RimeEngineStatus.Error -> st.message
-                        RimeEngineStatus.NoDictionary,
-                        RimeEngineStatus.Uninitialized,
-                        -> stringResource(R.string.settings_dict_status_none)
-                    }
                     Text(
-                        text = statusLabel,
+                        text = rimeStatusLabel(rimeStatus),
                         color = if (rimeStatus is RimeEngineStatus.Ready) MinRimeColors.Accent else MinRimeColors.TextSecondary,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
@@ -450,7 +441,12 @@ private fun SettingsScreen(
                         fontSize = 12.sp,
                     )
                     Spacer(Modifier.height(8.dp))
-                    ContextPredictSelector(
+                    SegmentedOptionSelector(
+                        options = listOf(
+                            ContextPredictMode.OFF to stringResource(R.string.settings_feature_predict_off),
+                            ContextPredictMode.REORDER to stringResource(R.string.settings_feature_predict_reorder),
+                            ContextPredictMode.POST to stringResource(R.string.settings_feature_predict_post),
+                        ),
                         selected = settings.contextPredictMode,
                         onSelect = { mode ->
                             if (mode != settings.contextPredictMode) {
@@ -481,7 +477,11 @@ private fun SettingsScreen(
                         fontSize = 12.sp,
                     )
                     Spacer(Modifier.height(8.dp))
-                    PreeditPositionSelector(
+                    SegmentedOptionSelector(
+                        options = listOf(
+                            PreeditPosition.TOP_BAR to stringResource(R.string.settings_feature_preedit_top),
+                            PreeditPosition.INLINE_LEFT to stringResource(R.string.settings_feature_preedit_inline),
+                        ),
                         selected = settings.preeditPosition,
                         onSelect = { pos ->
                             if (pos != settings.preeditPosition) {
@@ -587,7 +587,7 @@ private fun SettingsScreen(
                 }
             }
 
-            // 4. Manage Quick Phrases
+            // 5. Manage Quick Phrases
             item {
                 SettingsCard(title = stringResource(R.string.settings_manage_phrases)) {
                     Row(
@@ -700,66 +700,14 @@ private fun FeatureToggleRow(
     }
 }
 
-@Composable
-private fun ContextPredictSelector(
-    selected: ContextPredictMode,
-    onSelect: (ContextPredictMode) -> Unit,
-) {
-    val options = listOf(
-        ContextPredictMode.OFF to stringResource(R.string.settings_feature_predict_off),
-        ContextPredictMode.REORDER to stringResource(R.string.settings_feature_predict_reorder),
-        ContextPredictMode.POST to stringResource(R.string.settings_feature_predict_post),
-    )
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(MinRimeColors.SwitchOffTrack)
-            .border(1.dp, MinRimeColors.SwitchOffBorder, RoundedCornerShape(10.dp))
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        options.forEach { (mode, label) ->
-            val active = mode == selected
-            val shape = RoundedCornerShape(8.dp)
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(34.dp)
-                    .clip(shape)
-                    .background(if (active) MinRimeColors.ToggleActiveBg else Color.Transparent)
-                    .then(
-                        if (active) {
-                            Modifier.border(1.dp, MinRimeColors.ToggleActiveBorder, shape)
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .clickable { onSelect(mode) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = label,
-                    color = if (active) Color.White else MinRimeColors.IconIdle,
-                    fontSize = 12.5.sp,
-                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
-}
+private const val PHRASES_SECTION_INDEX = 5
 
 @Composable
-private fun PreeditPositionSelector(
-    selected: PreeditPosition,
-    onSelect: (PreeditPosition) -> Unit,
+private fun <T> SegmentedOptionSelector(
+    options: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit,
 ) {
-    val options = listOf(
-        PreeditPosition.TOP_BAR to stringResource(R.string.settings_feature_preedit_top),
-        PreeditPosition.INLINE_LEFT to stringResource(R.string.settings_feature_preedit_inline),
-    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -769,8 +717,8 @@ private fun PreeditPositionSelector(
             .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        options.forEach { (pos, label) ->
-            val active = pos == selected
+        options.forEach { (value, label) ->
+            val active = value == selected
             val shape = RoundedCornerShape(8.dp)
             Box(
                 modifier = Modifier
@@ -785,7 +733,7 @@ private fun PreeditPositionSelector(
                             Modifier
                         },
                     )
-                    .clickable { onSelect(pos) },
+                    .clickable { onSelect(value) },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(

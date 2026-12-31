@@ -239,14 +239,6 @@ class MinRimeService :
         currentInputConnection?.commitText(text, 1)
     }
 
-    override fun setComposingText(text: String) {
-        currentInputConnection?.setComposingText(text, 1)
-    }
-
-    override fun finishComposingText() {
-        currentInputConnection?.finishComposingText()
-    }
-
     override fun deleteBackward() {
         val ic = currentInputConnection ?: return
         val selected = ic.getSelectedText(0)

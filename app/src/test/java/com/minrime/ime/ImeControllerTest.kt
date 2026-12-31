@@ -24,7 +24,6 @@ class ImeControllerTest {
 
     private class FakeSink : ImeActionSink {
         val committed = mutableListOf<String>()
-        val composing = mutableListOf<String>()
         val keyEvents = mutableListOf<Pair<Int, Int>>()
         val menuActions = mutableListOf<Int>()
         var backwardDeletes = 0
@@ -33,8 +32,6 @@ class ImeControllerTest {
         var hiddenCount = 0
 
         override fun commitText(text: String) { committed += text }
-        override fun setComposingText(text: String) { composing += text }
-        override fun finishComposingText() {}
         override fun deleteBackward() { backwardDeletes++ }
         override fun deleteForward() { forwardDeletes++ }
         override fun sendKeyEvent(keyCode: Int, metaState: Int) { keyEvents += keyCode to metaState }
@@ -412,14 +409,12 @@ class ImeControllerTest {
         )
         assertEquals(InputLang.PINYIN, ctrl.state.value.lang)
 
-        // Typing pinyin must NOT leak preedit via setComposingText(); only final selection commits.
+        // Typing pinyin keeps preedit internal; only final selection commits via commitText().
         "nihao".forEach { ctrl.onPrimaryLetter(it) }
-        assertTrue(sink.composing.isEmpty())
         assertTrue(sink.committed.isEmpty())
         assertEquals("nihao", ctrl.state.value.preedit)
 
         ctrl.onSelectCandidate(0)
-        assertTrue(sink.composing.isEmpty())
         assertEquals(listOf("你好"), sink.committed)
 
         // Tapping preedit pill commits raw letters without Rime syllable spaces.

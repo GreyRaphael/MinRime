@@ -6,8 +6,6 @@ package com.minrime.ime.core
  */
 interface ImeActionSink {
     fun commitText(text: String)
-    fun setComposingText(text: String)
-    fun finishComposingText()
     fun deleteBackward()
     fun deleteForward()
     fun sendKeyEvent(keyCode: Int, metaState: Int = 0)

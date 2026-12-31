@@ -50,15 +50,7 @@ fun QuickSettingsPanel(
     onOpenFullSettings: () -> Unit,
     onBack: () -> Unit,
 ) {
-    val statusText = when (rimeStatus) {
-        is RimeEngineStatus.Ready -> stringResource(R.string.settings_dict_status_ready, rimeStatus.schemaName)
-        RimeEngineStatus.Deploying -> stringResource(R.string.settings_dict_importing)
-        RimeEngineStatus.NativeMissing -> stringResource(R.string.msg_native_unavailable)
-        is RimeEngineStatus.Error -> rimeStatus.message
-        RimeEngineStatus.NoDictionary,
-        RimeEngineStatus.Uninitialized,
-        -> stringResource(R.string.settings_dict_status_none)
-    }
+    val statusText = rimeStatusLabel(rimeStatus)
 
     Column(
         modifier = Modifier

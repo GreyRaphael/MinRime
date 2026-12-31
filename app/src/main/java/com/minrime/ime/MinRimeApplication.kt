@@ -11,12 +11,5 @@ class MinRimeApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
-        instance = this
-    }
-
-    companion object {
-        @Volatile
-        lateinit var instance: MinRimeApplication
-            private set
     }
 }

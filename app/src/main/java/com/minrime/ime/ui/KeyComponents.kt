@@ -27,12 +27,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.minrime.ime.R
+import com.minrime.ime.rime.RimeEngineStatus
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -186,4 +189,15 @@ fun MinRimeSwitch(
             uncheckedBorderColor = MinRimeColors.SwitchOffBorder,
         ),
     )
+}
+
+@Composable
+fun rimeStatusLabel(status: RimeEngineStatus): String = when (status) {
+    is RimeEngineStatus.Ready -> stringResource(R.string.settings_dict_status_ready, status.schemaName)
+    RimeEngineStatus.Deploying -> stringResource(R.string.settings_dict_importing)
+    RimeEngineStatus.NativeMissing -> stringResource(R.string.msg_native_unavailable)
+    is RimeEngineStatus.Error -> status.message
+    RimeEngineStatus.NoDictionary,
+    RimeEngineStatus.Uninitialized,
+    -> stringResource(R.string.settings_dict_status_none)
 }
