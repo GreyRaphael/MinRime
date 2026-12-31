@@ -120,10 +120,12 @@ fun NumberPanel(
                     .weight(1f),
                 onTrigger = onBackspace,
             )
-            PanelKeyButton(
-                text = "␣",
+            PanelIconKeyButton(
+                iconRes = R.drawable.ic_space_bar,
+                contentDescription = stringResource(R.string.key_space_en),
                 containerColor = MinRimeColors.KeyFuncSurface,
-                fontSize = 18.sp,
+                iconTint = MinRimeColors.IconIdle,
+                iconSize = 21.dp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),

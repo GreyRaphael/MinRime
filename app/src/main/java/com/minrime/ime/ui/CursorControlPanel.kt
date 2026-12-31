@@ -62,9 +62,11 @@ fun CursorControlPanel(
                 onClick = { onCursorKey(CursorKey.HOME) },
             )
             RepeatableKeyButton(
-                text = "↑",
+                iconRes = R.drawable.ic_arrow_up,
+                iconRotation = 0f,
+                contentDescription = "↑",
                 containerColor = MinRimeColors.KeySurface,
-                fontSize = 20.sp,
+                contentColor = MinRimeColors.TextPrimary,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 onTrigger = { onCursorKey(CursorKey.UP) },
             )
@@ -100,9 +102,11 @@ fun CursorControlPanel(
                 onClick = { onCursorKey(CursorKey.CUT) },
             )
             RepeatableKeyButton(
-                text = "←",
+                iconRes = R.drawable.ic_arrow_up,
+                iconRotation = 270f,
+                contentDescription = "←",
                 containerColor = MinRimeColors.KeySurface,
-                fontSize = 20.sp,
+                contentColor = MinRimeColors.TextPrimary,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 onTrigger = { onCursorKey(CursorKey.LEFT) },
             )
@@ -117,9 +121,11 @@ fun CursorControlPanel(
                 onClick = { onCursorKey(CursorKey.SELECT) },
             )
             RepeatableKeyButton(
-                text = "→",
+                iconRes = R.drawable.ic_arrow_up,
+                iconRotation = 90f,
+                contentDescription = "→",
                 containerColor = MinRimeColors.KeySurface,
-                fontSize = 20.sp,
+                contentColor = MinRimeColors.TextPrimary,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 onTrigger = { onCursorKey(CursorKey.RIGHT) },
             )
@@ -154,9 +160,11 @@ fun CursorControlPanel(
                 onClick = { onCursorKey(CursorKey.PASTE) },
             )
             RepeatableKeyButton(
-                text = "↓",
+                iconRes = R.drawable.ic_arrow_up,
+                iconRotation = 180f,
+                contentDescription = "↓",
                 containerColor = MinRimeColors.KeySurface,
-                fontSize = 20.sp,
+                contentColor = MinRimeColors.TextPrimary,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 onTrigger = { onCursorKey(CursorKey.DOWN) },
             )

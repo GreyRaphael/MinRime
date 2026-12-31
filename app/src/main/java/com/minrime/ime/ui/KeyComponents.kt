@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
@@ -110,6 +111,7 @@ fun PanelIconKeyButton(
 fun RepeatableKeyButton(
     text: String? = null,
     @DrawableRes iconRes: Int? = null,
+    iconRotation: Float = 0f,
     contentDescription: String? = null,
     modifier: Modifier = Modifier,
     containerColor: Color = MinRimeColors.KeyFuncSurface,
@@ -153,7 +155,9 @@ fun RepeatableKeyButton(
                 painter = painterResource(iconRes),
                 contentDescription = contentDescription,
                 tint = contentColor,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier
+                    .size(20.dp)
+                    .then(if (iconRotation != 0f) Modifier.rotate(iconRotation) else Modifier),
             )
         } else if (text != null) {
             Text(
