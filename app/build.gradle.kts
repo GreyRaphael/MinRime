@@ -15,8 +15,8 @@ android {
         applicationId = "com.minrime.ime"
         minSdk = 36
         targetSdk = 36
-        versionCode = 12
-        versionName = "0.2.2"
+        versionCode = 13
+        versionName = "0.2.3"
 
         ndk {
             abiFilters += "arm64-v8a"
