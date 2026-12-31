@@ -437,4 +437,39 @@ class ImeControllerTest {
         assertEquals("github", sink.committed.last())
         assertFalse(ctrl2.state.value.composing)
     }
+
+    @Test
+    fun swipeUpApostropheActsAsPinyinDelimiterWhileComposingAndQuotesWhenIdle() = runTest {
+        val rime = FakeRime()
+        val sink = FakeSink()
+        val ctrl = ImeController(rime, sink)
+
+        // When idle, swipe-up "'" commits literal single quote directly.
+        assertTrue(ctrl.onSwipeUpChar("'"))
+        assertEquals(listOf("'"), sink.committed)
+
+        // While composing Pinyin (e.g. xi'an), swipe-up "'" feeds Rime as syllable delimiter.
+        ctrl.onPrimaryLetter('x')
+        ctrl.onPrimaryLetter('i')
+        assertFalse(ctrl.onSwipeUpChar("'"))
+        ctrl.onPrimaryLetter('a')
+        ctrl.onPrimaryLetter('n')
+        assertTrue(ctrl.state.value.composing)
+        assertEquals("xi'an", ctrl.state.value.preedit)
+        assertEquals(listOf("'"), sink.committed)
+    }
+
+    @Test
+    fun swipeUpPairedParenthesesCommitsPairAndMovesCursorInside() = runTest {
+        val rime = FakeRime()
+        val sink = FakeSink()
+        val ctrl = ImeController(rime, sink)
+
+        "nihao".forEach { ctrl.onPrimaryLetter(it) }
+        assertTrue(ctrl.onSwipeUpChar("()"))
+
+        assertEquals(listOf("你好", "()"), sink.committed)
+        assertEquals(listOf(KeyEvent.KEYCODE_DPAD_LEFT to 0), sink.keyEvents)
+        assertFalse(ctrl.state.value.composing)
+    }
 }

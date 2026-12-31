@@ -110,10 +110,30 @@ class ImeController(
 
     /**
      * Swipe-up sub-characters on the 26-key layout are always half-width symbols/digits.
+     * - "'" while composing Pinyin acts as Rime's syllable delimiter (e.g. xi'an -> 西安).
+     * - "()" commits paired parentheses and places the cursor inside (|).
+     *
+     * @return true if committed directly as a symbol/digit (false when consumed by Rime as delimiter).
      */
-    suspend fun onSwipeUpChar(text: String) {
+    suspend fun onSwipeUpChar(text: String): Boolean {
+        val current = _state.value
+        if (text == "'" &&
+            current.composing &&
+            current.lang == InputLang.PINYIN &&
+            rime.isReady
+        ) {
+            val result = rime.processKey('\''.code)
+            applyRimeResult(result.commitText, result.context)
+            if (result.handled || !result.commitText.isNullOrEmpty() || result.context.composing) {
+                return false
+            }
+        }
         commitComposingBeforeDirectText()
         sink.commitText(text)
+        if (text == "()") {
+            cursorHandler.moveHorizontal(-1)
+        }
+        return true
     }
 
     /**

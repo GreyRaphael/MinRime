@@ -252,8 +252,8 @@ private fun QwertyKeyboardHost(
 
             override fun onSwipeUpChar(text: String) {
                 scope.launch {
-                    controller.onSwipeUpChar(text)
-                    if (text.none { it.isDigit() }) {
+                    val committedAsSymbol = controller.onSwipeUpChar(text)
+                    if (committedAsSymbol && text.none { it.isDigit() }) {
                         container.prefs.recordSymbolUsage(text)
                     }
                 }
