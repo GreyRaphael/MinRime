@@ -108,27 +108,27 @@ class QwertyKeyboardView(context: Context) : View(context) {
             KeySpec(KeyKind.LETTER, "o", "9"),
             KeySpec(KeyKind.LETTER, "p", "0"),
         ),
-        // Row 2: A-L with half-width symbol swipe-up
+        // Row 2: A-L with half-width symbol swipe-up (!@#$% aligned under 1-5, plus - _ + ())
         listOf(
-            KeySpec(KeyKind.LETTER, "a", "@"),
-            KeySpec(KeyKind.LETTER, "s", "#"),
-            KeySpec(KeyKind.LETTER, "d", "$"),
-            KeySpec(KeyKind.LETTER, "f", "%"),
-            KeySpec(KeyKind.LETTER, "g", "&"),
+            KeySpec(KeyKind.LETTER, "a", "!"),
+            KeySpec(KeyKind.LETTER, "s", "@"),
+            KeySpec(KeyKind.LETTER, "d", "#"),
+            KeySpec(KeyKind.LETTER, "f", "$"),
+            KeySpec(KeyKind.LETTER, "g", "%"),
             KeySpec(KeyKind.LETTER, "h", "-"),
-            KeySpec(KeyKind.LETTER, "j", "+"),
-            KeySpec(KeyKind.LETTER, "k", "("),
-            KeySpec(KeyKind.LETTER, "l", ")"),
+            KeySpec(KeyKind.LETTER, "j", "_"),
+            KeySpec(KeyKind.LETTER, "k", "+"),
+            KeySpec(KeyKind.LETTER, "l", "()"),
         ),
-        // Row 3: Shift, Z-M, Backspace
+        // Row 3: Shift, Z-M (/ \ : ; " ' ?), Backspace
         listOf(
             KeySpec(KeyKind.SHIFT, "⇧", weight = 1.5f),
-            KeySpec(KeyKind.LETTER, "z", "*"),
-            KeySpec(KeyKind.LETTER, "x", "\""),
-            KeySpec(KeyKind.LETTER, "c", "'"),
-            KeySpec(KeyKind.LETTER, "v", ":"),
-            KeySpec(KeyKind.LETTER, "b", ";"),
-            KeySpec(KeyKind.LETTER, "n", "!"),
+            KeySpec(KeyKind.LETTER, "z", "/"),
+            KeySpec(KeyKind.LETTER, "x", "\\"),
+            KeySpec(KeyKind.LETTER, "c", ":"),
+            KeySpec(KeyKind.LETTER, "v", ";"),
+            KeySpec(KeyKind.LETTER, "b", "\""),
+            KeySpec(KeyKind.LETTER, "n", "'"),
             KeySpec(KeyKind.LETTER, "m", "?"),
             KeySpec(KeyKind.BACKSPACE, "⌫", weight = 1.5f),
         ),
@@ -285,7 +285,7 @@ class QwertyKeyboardView(context: Context) : View(context) {
 
         val letterSize = (rowHeight * 0.40f).coerceIn(15f * density, 22f * density)
         val funcSize = (rowHeight * 0.26f).coerceIn(11f * density, 14.5f * density)
-        val subSize = (rowHeight * 0.21f).coerceIn(9.5f * density, 12f * density)
+        val subSize = (rowHeight * 0.195f).coerceIn(9.5f * density, 11.5f * density)
         subTextPaint.textSize = subSize
 
         for (row in rows) {
@@ -338,19 +338,29 @@ class QwertyKeyboardView(context: Context) : View(context) {
         val cx = key.rect.centerX()
 
         if (key.kind == KeyKind.LETTER) {
-            val swipe = key.swipeUp
-            if (swipe != null) {
-                subTextPaint.color = if (active?.isSwipingUp == true) 0xFF93C5FD.toInt() else 0xFF98A0AE.toInt()
-                val subBaseline = key.rect.top + key.rect.height() * 0.29f
-                canvas.drawText(swipe, cx, subBaseline, subTextPaint)
-            }
-
             mainTextPaint.textSize = letterSize
             mainTextPaint.color = 0xFFF0F2F6.toInt()
             val label = if (shift != ShiftState.OFF) key.primary.uppercase() else key.primary
-            val textBaseline = key.rect.top + key.rect.height() * 0.72f -
-                (mainTextPaint.ascent() + mainTextPaint.descent()) * 0.15f
-            canvas.drawText(label, cx, textBaseline, mainTextPaint)
+            val swipe = key.swipeUp
+
+            if (swipe != null) {
+                val subTopHeight = -subTextPaint.ascent() * 0.78f
+                val subBottom = subTextPaint.descent()
+                val mainCapHeight = -mainTextPaint.ascent() * 0.75f
+                val pairGap = (key.rect.height() * 0.045f).coerceIn(2.0f * density, 3.5f * density)
+                val totalHeight = subTopHeight + subBottom + pairGap + mainCapHeight
+                val blockTop = key.rect.centerY() - totalHeight / 2f - 0.5f * density
+
+                val subBaseline = blockTop + subTopHeight
+                val mainBaseline = subBaseline + subBottom + pairGap + mainCapHeight
+
+                subTextPaint.color = if (active?.isSwipingUp == true) 0xFF93C5FD.toInt() else 0xFF8F98A8.toInt()
+                canvas.drawText(swipe, cx, subBaseline, subTextPaint)
+                canvas.drawText(label, cx, mainBaseline, mainTextPaint)
+            } else {
+                val cy = key.rect.centerY() - (mainTextPaint.ascent() + mainTextPaint.descent()) / 2f
+                canvas.drawText(label, cx, cy, mainTextPaint)
+            }
         } else {
             val label = resolveFunctionalLabel(key, active)
             mainTextPaint.textSize = when (key.kind) {
