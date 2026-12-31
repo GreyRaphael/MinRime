@@ -76,6 +76,8 @@
     <string name="settings_switch_ime">Switch Input Method</string>
     <string name="settings_section_setup">Setup &amp; Test</string>
     <string name="settings_test_hint">Tap here to test typing…</string>
+    <string name="settings_hide_app_icon">Hide App Icon</string>
+    <string name="settings_hide_app_icon_desc">Hide MinRime from home launcher (reopen anytime via keyboard ⚙️ → More Settings)</string>
     <string name="settings_section_dict">Dictionary &amp; Rime</string>
     <string name="settings_import_dict">Import Dictionary (.zip / .gram)</string>
     <string name="settings_import_desc">Supports rime-wanxiang-lite.zip, rime-ice, rime-frost, oh-my-rime</string>

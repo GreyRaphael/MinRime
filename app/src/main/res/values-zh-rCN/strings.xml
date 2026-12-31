@@ -76,6 +76,8 @@
     <string name="settings_switch_ime">切换系统输入法</string>
     <string name="settings_section_setup">启用与测试</string>
     <string name="settings_test_hint">点击此处测试输入…</string>
+    <string name="settings_hide_app_icon">隐藏桌面图标</string>
+    <string name="settings_hide_app_icon_desc">从桌面与应用抽屉隐藏图标（随时可通过键盘顶栏 ⚙️ → 更多设置 重新打开）</string>
     <string name="settings_section_dict">词库与 Rime 引擎</string>
     <string name="settings_import_dict">导入词库（.zip / .gram）</string>
     <string name="settings_import_desc">支持 rime-wanxiang-lite.zip、雾凇、白霜、薄荷等方案包</string>

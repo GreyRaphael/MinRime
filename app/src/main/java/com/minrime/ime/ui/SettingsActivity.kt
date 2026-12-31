@@ -1,6 +1,9 @@
 package com.minrime.ime.ui
 
+import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color as AndroidColor
 import android.net.Uri
 import android.os.Bundle
@@ -148,6 +151,7 @@ private fun SettingsScreen(
 
     var testText by remember { mutableStateOf("") }
     var newQuickPhrase by remember { mutableStateOf("") }
+    var hideLauncherIcon by remember { mutableStateOf(isLauncherIconHidden(context)) }
 
     LaunchedEffect(Unit) {
         val prefs = container.prefs.settingsFlow.first()
@@ -271,6 +275,18 @@ private fun SettingsScreen(
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = false,
                         maxLines = 3,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    HorizontalDivider(color = MinRimeColors.Divider)
+                    Spacer(Modifier.height(10.dp))
+                    FeatureToggleRow(
+                        title = stringResource(R.string.settings_hide_app_icon),
+                        description = stringResource(R.string.settings_hide_app_icon_desc),
+                        checked = hideLauncherIcon,
+                        onCheckedChange = { hidden ->
+                            hideLauncherIcon = hidden
+                            setLauncherIconHidden(context, hidden)
+                        },
                     )
                 }
             }
@@ -765,7 +781,27 @@ private fun SettingsCard(
     }
 }
 
-private fun queryDisplayName(context: android.content.Context, uri: Uri): String? {
+private fun launcherAliasComponent(context: Context): ComponentName =
+    ComponentName(context, "${context.packageName}.ui.LauncherAlias")
+
+private fun isLauncherIconHidden(context: Context): Boolean =
+    context.packageManager.getComponentEnabledSetting(launcherAliasComponent(context)) ==
+        PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+
+private fun setLauncherIconHidden(context: Context, hidden: Boolean) {
+    val state = if (hidden) {
+        PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+    } else {
+        PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+    }
+    context.packageManager.setComponentEnabledSetting(
+        launcherAliasComponent(context),
+        state,
+        PackageManager.DONT_KILL_APP,
+    )
+}
+
+private fun queryDisplayName(context: Context, uri: Uri): String? {
     return runCatching {
         context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
             ?.use { cursor ->
