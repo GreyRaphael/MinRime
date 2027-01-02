@@ -190,9 +190,13 @@ class QwertyKeyboardView(context: Context) : View(context) {
     private val keyAccentPressedColor = MinRimeColors.KeyAccentPressed.toArgb()
     private val toggleActiveBgColor = MinRimeColors.ToggleActiveBg.toArgb()
     private val toggleActiveBorderColor = MinRimeColors.ToggleActiveBorder.toArgb()
+    private val shiftOnceBorderColor = MinRimeColors.ShiftOnceBorder.toArgb()
     private val accentMutedColor = MinRimeColors.AccentMuted.toArgb()
     private val textPrimaryColor = MinRimeColors.TextPrimary.toArgb()
     private val textSecondaryColor = MinRimeColors.TextSecondary.toArgb()
+    private val keySubLabelColor = MinRimeColors.KeySubLabel.toArgb()
+    private val keyEdgeShadowColor = MinRimeColors.KeyEdgeShadow.toArgb()
+    private val previewBubbleBgColor = MinRimeColors.PreviewBubbleBg.toArgb()
     private val iconIdleColor = MinRimeColors.IconIdle.toArgb()
 
     private val shiftOffIcon: Drawable? = ContextCompat.getDrawable(context, R.drawable.ic_shift_off)?.mutate()
@@ -212,7 +216,7 @@ class QwertyKeyboardView(context: Context) : View(context) {
     }
     private val keyEdgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = 0xFF0A0B0E.toInt()
+        color = keyEdgeShadowColor
     }
     private val lockIndicatorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
@@ -230,7 +234,7 @@ class QwertyKeyboardView(context: Context) : View(context) {
     }
     private val bubbleFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = 0xFF333946.toInt()
+        color = previewBubbleBgColor
     }
     private val bubbleBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -375,7 +379,7 @@ class QwertyKeyboardView(context: Context) : View(context) {
 
         // High-contrast border for active toggle states (Shift Once/CapsLock, Space cursor glide).
         if (isCapsLock || isShiftOnce || isSpaceSlide) {
-            keyBorderPaint.color = if (isCapsLock) toggleActiveBorderColor else 0xFF60A5FA.toInt()
+            keyBorderPaint.color = if (isCapsLock) toggleActiveBorderColor else shiftOnceBorderColor
             canvas.drawRoundRect(key.rect, keyRadius, keyRadius, keyBorderPaint)
         }
 
@@ -471,7 +475,7 @@ class QwertyKeyboardView(context: Context) : View(context) {
         val subBaseline = blockTop + subTopHeight
         val mainBaseline = subBaseline + subBottom + pairGap + mainCapHeight
 
-        subTextPaint.color = if (swipeActive) toggleActiveBorderColor else 0xFF8F98A8.toInt()
+        subTextPaint.color = if (swipeActive) toggleActiveBorderColor else keySubLabelColor
         canvas.drawText(subLabel, cx, subBaseline, subTextPaint)
         canvas.drawText(mainLabel, cx, mainBaseline, mainTextPaint)
     }

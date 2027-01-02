@@ -650,63 +650,36 @@ fun ExpandedCandidatesPanel(
                 .fillMaxHeight(),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Box(
+            RepeatableKeyButton(
+                iconRes = R.drawable.ic_backspace,
+                contentDescription = stringResource(R.string.cd_delete),
+                contentColor = MinRimeColors.IconIdle,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(MinRimeColors.KeyFuncSurface)
-                    .clickable(onClick = onBackspace),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_backspace),
-                    contentDescription = stringResource(R.string.cd_delete),
-                    tint = MinRimeColors.IconIdle,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-            val filterShape = RoundedCornerShape(8.dp)
-            Box(
+                    .weight(1f),
+                onTrigger = onBackspace,
+            )
+            PanelKeyButton(
+                text = stringResource(R.string.candidates_single_char),
+                containerColor = if (singleCharOnly) MinRimeColors.ToggleActiveBg else MinRimeColors.KeyFuncSurface,
+                borderColor = if (singleCharOnly) MinRimeColors.ToggleActiveBorder else null,
+                textColor = if (singleCharOnly) Color.White else MinRimeColors.IconIdle,
+                fontSize = 12.5.sp,
+                fontWeight = if (singleCharOnly) FontWeight.SemiBold else FontWeight.Normal,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f)
-                    .clip(filterShape)
-                    .background(if (singleCharOnly) MinRimeColors.ToggleActiveBg else MinRimeColors.KeyFuncSurface)
-                    .then(
-                        if (singleCharOnly) {
-                            Modifier.border(1.dp, MinRimeColors.ToggleActiveBorder, filterShape)
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .clickable(onClick = onToggleSingleChar),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = stringResource(R.string.candidates_single_char),
-                    color = if (singleCharOnly) Color.White else MinRimeColors.IconIdle,
-                    fontSize = 12.5.sp,
-                    fontWeight = if (singleCharOnly) FontWeight.SemiBold else FontWeight.Normal,
-                    maxLines = 1,
-                )
-            }
-            Box(
+                    .weight(1f),
+                onClick = onToggleSingleChar,
+            )
+            PanelIconKeyButton(
+                iconRes = R.drawable.ic_chevron_up,
+                contentDescription = stringResource(R.string.cd_collapse_candidates),
+                iconSize = 22.dp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(MinRimeColors.KeyFuncSurface)
-                    .clickable(onClick = onCollapse),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_chevron_up),
-                    contentDescription = stringResource(R.string.cd_collapse_candidates),
-                    tint = MinRimeColors.IconIdle,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
+                    .weight(1f),
+                onClick = onCollapse,
+            )
         }
     }
 }

@@ -78,16 +78,7 @@ class PhraseRepository(
     }
 
     private fun writeAtomically(items: List<String>) {
-        runCatching {
-            val payload = json.encodeToString(items)
-            storeFile.parentFile?.mkdirs()
-            val tmp = File(storeFile.parentFile, "${storeFile.name}.tmp")
-            tmp.writeText(payload, Charsets.UTF_8)
-            if (!tmp.renameTo(storeFile)) {
-                storeFile.writeText(payload, Charsets.UTF_8)
-                tmp.delete()
-            }
-        }
+        writeTextAtomically(storeFile, json.encodeToString(items))
     }
 
     companion object {

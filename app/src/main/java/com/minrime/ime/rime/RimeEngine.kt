@@ -177,67 +177,36 @@ class RimeEngine(context: Context) : RimeBackend {
         }
     }
 
-    suspend fun applyFuzzyPinyin(fuzzy: FuzzyPinyinConfig) {
-        withContext(dispatcher) {
-            currentFuzzy = fuzzy
-            val targetSchema = primarySchemaId.ifBlank {
-                DictImporter.detectPrimaryFullPinyinSchema(userDir).orEmpty()
-            }
-            if (targetSchema.isBlank()) return@withContext
-            val gram = findInstalledGramName()
-            FuzzyPinyinPatchWriter.writeSchemaPatch(userDir, targetSchema, fuzzy, gram, currentFeatures)
-            if (started) {
-                _status.value = RimeEngineStatus.Deploying
-                destroyCurrentSession()
-                redeployOrStartup(targetSchema)
-            }
-        }
-    }
+    suspend fun applyFuzzyPinyin(fuzzy: FuzzyPinyinConfig) =
+        applySettingsSnapshotLocked(fuzzy = fuzzy, features = null)
 
-    suspend fun applyFeatureOptions(features: RimeFeatureOptions) {
-        withContext(dispatcher) {
-            val targetSchema = primarySchemaId.ifBlank {
-                DictImporter.detectPrimaryFullPinyinSchema(userDir).orEmpty()
-            }
-            val patchFlagsChanged = currentFeatures.keyCorrection != features.keyCorrection ||
-                currentFeatures.autoEncodeWords != features.autoEncodeWords
-            currentFeatures = features
-
-            val patchFileUpdated = if (targetSchema.isNotBlank() &&
-                (patchFlagsChanged || features.contextPredictMode != ContextPredictMode.OFF)
-            ) {
-                val gram = findInstalledGramName()
-                FuzzyPinyinPatchWriter.writeSchemaPatch(userDir, targetSchema, currentFuzzy, gram, features)
-            } else {
-                false
-            }
-
-            if ((patchFlagsChanged || patchFileUpdated) && targetSchema.isNotBlank() && started) {
-                _status.value = RimeEngineStatus.Deploying
-                destroyCurrentSession()
-                redeployOrStartup(targetSchema)
-                return@withContext
-            }
-
-            if (sessionId != 0L && started) {
-                applySessionOptionsForSchema(sessionId, currentSessionSchemaId.ifBlank { primarySchemaId })
-            }
-        }
-    }
+    suspend fun applyFeatureOptions(features: RimeFeatureOptions) =
+        applySettingsSnapshotLocked(fuzzy = null, features = features)
 
     suspend fun applySettingsSnapshot(
         fuzzy: FuzzyPinyinConfig,
         features: RimeFeatureOptions,
+    ) = applySettingsSnapshotLocked(fuzzy = fuzzy, features = features)
+
+    private suspend fun applySettingsSnapshotLocked(
+        fuzzy: FuzzyPinyinConfig?,
+        features: RimeFeatureOptions?,
     ) {
         withContext(dispatcher) {
-            currentFuzzy = fuzzy
-            currentFeatures = features
+            if (fuzzy != null) currentFuzzy = fuzzy
+            if (features != null) currentFeatures = features
             val targetSchema = primarySchemaId.ifBlank {
                 DictImporter.detectPrimaryFullPinyinSchema(userDir).orEmpty()
             }
             if (targetSchema.isBlank()) return@withContext
             val gram = findInstalledGramName()
-            val patchChanged = FuzzyPinyinPatchWriter.writeSchemaPatch(userDir, targetSchema, fuzzy, gram, features)
+            val patchChanged = FuzzyPinyinPatchWriter.writeSchemaPatch(
+                userDir,
+                targetSchema,
+                currentFuzzy,
+                gram,
+                currentFeatures,
+            )
             if (patchChanged && started) {
                 _status.value = RimeEngineStatus.Deploying
                 destroyCurrentSession()
