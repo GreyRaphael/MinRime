@@ -756,4 +756,94 @@ class ImeControllerTest {
         fallbackCtrl.onSymbolSwipeUp()
         assertEquals(listOf("`"), fallbackSink.committed)
     }
+
+    @Test
+    fun specialPrefixCompositionsPassDigitsOperatorsAndDotToRime() = runTest {
+        val rime = FakeRime()
+        val sink = FakeSink()
+        val ctrl = ImeController(rime, sink)
+
+        // R123.5 (money conversion across wanxiang / rime-ice / rime-frost)
+        ctrl.onShiftTap()
+        ctrl.onPrimaryLetter('r')
+        assertFalse(ctrl.onSwipeUpChar("1"))
+        assertFalse(ctrl.onSwipeUpChar("2"))
+        assertFalse(ctrl.onSwipeUpChar("3"))
+        ctrl.onMainPunctuation('.')
+        assertFalse(ctrl.onSwipeUpChar("5"))
+        assertEquals("R123.5", ctrl.state.value.preedit)
+        assertTrue(sink.committed.isEmpty())
+
+        // V(1+2) (calculator with paired parentheses placing Rime cursor inside)
+        ctrl.onClearComposing()
+        ctrl.onShiftTap()
+        ctrl.onPrimaryLetter('v')
+        assertFalse(ctrl.onSwipeUpChar("()"))
+        assertEquals("V()", ctrl.state.value.preedit)
+        assertEquals(2, ctrl.state.value.preeditCursorPos)
+        assertFalse(ctrl.onSwipeUpChar("1"))
+        assertFalse(ctrl.onSwipeUpChar("+"))
+        assertFalse(ctrl.onSwipeUpChar("2"))
+        assertEquals("V(1+2)", ctrl.state.value.preedit)
+
+        // cC12+34 (rime-ice calculator prefix)
+        ctrl.onClearComposing()
+        ctrl.onPrimaryLetter('c')
+        ctrl.onShiftTap()
+        ctrl.onPrimaryLetter('c')
+        assertFalse(ctrl.onSwipeUpChar("1"))
+        assertFalse(ctrl.onSwipeUpChar("+"))
+        assertFalse(ctrl.onSwipeUpChar("2"))
+        assertEquals("cC1+2", ctrl.state.value.preedit)
+
+        // Normal lowercase pinyin still commits immediately on swipe-up digit / dot.
+        ctrl.onClearComposing()
+        "nihao".forEach { ctrl.onPrimaryLetter(it) }
+        assertTrue(ctrl.onSwipeUpChar("1"))
+        assertEquals(listOf("你好", "1"), sink.committed)
+    }
+
+    @Test
+    fun rejectedSpecialPrefixSymbolFallsBackToDirectCommit() = runTest {
+        val selectiveRime = object : RimeBackend {
+            override val isReady: Boolean = true
+            private var text = ""
+            override suspend fun processKey(keycode: Int, mask: Int): RimeKeyResult {
+                val ch = keycode.toChar()
+                if (ch == ',') {
+                    // Reject comma while keeping existing composition intact.
+                    return RimeKeyResult(
+                        handled = false,
+                        context = RimeContext(composing = true, preedit = text, candidates = listOf(RimeCandidate("壹拾贰"))),
+                    )
+                }
+                text += ch
+                return RimeKeyResult(
+                    handled = true,
+                    context = RimeContext(composing = true, preedit = text, candidates = listOf(RimeCandidate("壹拾贰"))),
+                )
+            }
+            override suspend fun selectCandidate(index: Int): RimeKeyResult {
+                text = ""
+                return RimeKeyResult(handled = true, commitText = "壹拾贰", context = RimeContext())
+            }
+            override suspend fun deleteCandidate(index: Int) = RimeContext()
+            override suspend fun clearComposition(): RimeContext {
+                text = ""
+                return RimeContext()
+            }
+            override suspend fun setInputMode(useEnglishSchema: Boolean, asciiDirect: Boolean) {}
+            override suspend fun flushUserData() {}
+        }
+
+        val sink = FakeSink()
+        val ctrl = ImeController(selectiveRime, sink)
+        ctrl.onShiftTap()
+        ctrl.onPrimaryLetter('r')
+        ctrl.onSwipeUpChar("1")
+        ctrl.onSwipeUpChar("2")
+        ctrl.onMainPunctuation(',')
+        assertEquals(listOf("壹拾贰", ","), sink.committed)
+        assertFalse(ctrl.state.value.composing)
+    }
 }

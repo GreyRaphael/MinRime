@@ -119,21 +119,36 @@ class ImeController(
     /**
      * Swipe-up sub-characters on the 26-key layout are always half-width symbols/digits.
      * - "'" while composing Pinyin acts as Rime's syllable delimiter (e.g. xi'an -> 西安).
+     * - Digits/operators while composing special prefixes (R money, U Unicode, V/cC calculator,
+     *   N lunar, ` reverse lookup) are offered to librime first; if Rime does not consume them,
+     *   falls back to committing composition + direct text.
      * - "()" commits paired parentheses and places the cursor inside (|).
      *
-     * @return true if committed directly as a symbol/digit (false when consumed by Rime as delimiter).
+     * @return true if committed directly as a symbol/digit (false when consumed by Rime).
      */
     suspend fun onSwipeUpChar(text: String): Boolean = actionMutex.withLock {
         val current = _state.value
-        if (text == "'" &&
-            current.composing &&
-            current.lang == InputLang.PINYIN &&
-            rime.isReady
-        ) {
-            val result = rime.processKey('\''.code)
-            applyRimeResult(result.commitText, result.context)
-            if (result.handled || !result.commitText.isNullOrEmpty() || result.context.composing) {
-                return@withLock false
+        if (current.composing && current.lang == InputLang.PINYIN && rime.isReady) {
+            if (text == "'" || (isSpecialPrefixComposition(current.preedit) && text.length == 1 && text[0] in SPECIAL_PREFIX_PASSTHROUGH_CHARS)) {
+                val result = rime.processKey(text[0].code)
+                if (result.handled || !result.commitText.isNullOrEmpty()) {
+                    applyRimeResult(result.commitText, result.context)
+                    return@withLock false
+                }
+            } else if (text == "()" && isSpecialPrefixComposition(current.preedit)) {
+                val openRes = rime.processKey('('.code)
+                if (openRes.handled || !openRes.commitText.isNullOrEmpty()) {
+                    applyRimeResult(openRes.commitText, openRes.context)
+                    if (openRes.context.composing) {
+                        val closeRes = rime.processKey(')'.code)
+                        applyRimeResult(closeRes.commitText, closeRes.context)
+                        if (closeRes.handled && closeRes.context.composing) {
+                            val leftRes = rime.processKey(X11_KEY_LEFT)
+                            applyRimeResult(leftRes.commitText, leftRes.context)
+                        }
+                    }
+                    return@withLock false
+                }
             }
         }
         commitComposingBeforeDirectText()
@@ -146,8 +161,22 @@ class ImeController(
 
     /**
      * Bottom-row ',' and '.' default to half-width in both Chinese and English modes.
+     * In special-prefix compositions (e.g. R1234.56 money / V1.5+2 calculator), offered to Rime first.
      */
     suspend fun onMainPunctuation(ch: Char) = actionMutex.withLock {
+        val current = _state.value
+        if (current.composing &&
+            current.lang == InputLang.PINYIN &&
+            rime.isReady &&
+            ch in SPECIAL_PREFIX_PASSTHROUGH_CHARS &&
+            isSpecialPrefixComposition(current.preedit)
+        ) {
+            val result = rime.processKey(ch.code)
+            if (result.handled || !result.commitText.isNullOrEmpty()) {
+                applyRimeResult(result.commitText, result.context)
+                return@withLock
+            }
+        }
         commitComposingBeforeDirectText()
         sink.commitText(ch.toString())
     }
@@ -569,6 +598,17 @@ class ImeController(
             "()", "（）", "[]", "【】", "{}", "《》", "<>", "「」",
             "『』", "\"\"", "“”", "''", "‘’", "〔〕", "〈〉", "〖〗",
         )
+        private val SPECIAL_PREFIX_PASSTHROUGH_CHARS = setOf(
+            '0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
+            '.', ',', '+', '-', '/', '*', '(', ')', '%', '^', ':',
+        )
+
+        internal fun isSpecialPrefixComposition(preedit: String): Boolean {
+            val trimmed = preedit.trimStart()
+            if (trimmed.isEmpty()) return false
+            val first = trimmed[0]
+            return first in 'A'..'Z' || first == '`' || trimmed.startsWith("cC")
+        }
 
         internal fun isSingleCodePoint(text: String): Boolean =
             text.isNotEmpty() && text.codePointCount(0, text.length) == 1
