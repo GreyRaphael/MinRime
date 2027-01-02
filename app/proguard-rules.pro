@@ -7,5 +7,7 @@
 -keep class com.minrime.ime.rime.RimeSchemaInfo$* { *; }
 -keep class com.minrime.ime.data.UsageEntry { *; }
 -keep class com.minrime.ime.data.UsageEntry$* { *; }
+-keep class com.minrime.ime.data.AppBackupPrefs { *; }
+-keep class com.minrime.ime.data.AppBackupPrefs$* { *; }
 -keep class com.minrime.ime.sync.** { *; }
 -keepattributes *Annotation*

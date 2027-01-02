@@ -225,6 +225,29 @@ class RimeEngine(context: Context) : RimeBackend {
         }
     }
 
+    suspend fun applySettingsSnapshot(
+        fuzzy: FuzzyPinyinConfig,
+        features: RimeFeatureOptions,
+    ) {
+        withContext(dispatcher) {
+            currentFuzzy = fuzzy
+            currentFeatures = features
+            val targetSchema = primarySchemaId.ifBlank {
+                DictImporter.detectPrimaryFullPinyinSchema(userDir).orEmpty()
+            }
+            if (targetSchema.isBlank()) return@withContext
+            val gram = findInstalledGramName()
+            val patchChanged = FuzzyPinyinPatchWriter.writeSchemaPatch(userDir, targetSchema, fuzzy, gram, features)
+            if (patchChanged && started) {
+                _status.value = RimeEngineStatus.Deploying
+                destroyCurrentSession()
+                redeployOrStartup(targetSchema)
+            } else if (sessionId != 0L && started) {
+                applySessionOptionsForSchema(sessionId, currentSessionSchemaId.ifBlank { primarySchemaId })
+            }
+        }
+    }
+
     suspend fun deploy() {
         withContext(dispatcher) {
             if (!RimeNative.isLibraryLoaded) return@withContext
@@ -243,9 +266,13 @@ class RimeEngine(context: Context) : RimeBackend {
 
     /**
      * Triggers native librime user dictionary sync (`RimeSyncUserData`) and packages all
-     * generated `*.userdb.txt` snapshots into a standard ZIP archive for cross-device backup.
+     * generated `*.userdb.txt` snapshots into a standard ZIP archive. When [appPrefsJson] is
+     * provided (local backups), also bundles portable MinRime preferences (`minrime-prefs.json`).
      */
-    suspend fun exportUserDictZip(outputStream: OutputStream): Result<UserDictSyncSummary> =
+    suspend fun exportUserDictZip(
+        outputStream: OutputStream,
+        appPrefsJson: String? = null,
+    ): Result<UserDictSyncSummary> =
         withContext(dispatcher) {
             if (!RimeNative.isLibraryLoaded || !started) {
                 return@withContext Result.failure(IllegalStateException("Rime engine not ready"))
@@ -262,7 +289,7 @@ class RimeEngine(context: Context) : RimeBackend {
                     throw IllegalStateException("Rime sync_user_data failed")
                 }
                 val snapshots = UserDictSyncManager.findSyncedUserDictFiles(userDir)
-                UserDictSyncManager.writeUserDictZip(snapshots, outputStream)
+                UserDictSyncManager.writeUserDictZip(snapshots, outputStream, appPrefsJson)
             }.also {
                 recreateSessionAndSelect(targetSchema, runPostDeployCleanup = false)
             }
@@ -272,10 +299,12 @@ class RimeEngine(context: Context) : RimeBackend {
      * Losslessly merges one or more Rime `*.userdb.txt` snapshots (from a MinRime backup ZIP,
      * desktop Rime sync ZIP, or standalone `.userdb.txt` file) into local LevelDB user dicts
      * using librime's native `UserDictManager::Restore` + `RimeSyncUserData`.
+     * When [includeAppPrefs] is true (local backups), also returns any bundled `minrime-prefs.json`.
      */
     suspend fun importUserDictBackup(
         inputStream: InputStream,
         fileName: String,
+        includeAppPrefs: Boolean = false,
     ): Result<UserDictSyncSummary> = withContext(dispatcher) {
         if (!RimeNative.isLibraryLoaded || !started) {
             return@withContext Result.failure(IllegalStateException("Rime engine not ready"))
@@ -290,26 +319,43 @@ class RimeEngine(context: Context) : RimeBackend {
         val staging = File(userDir.parentFile, "userdict_import_${System.currentTimeMillis()}")
         var touchedSession = false
         try {
-            val snapshots = UserDictSyncManager.extractSnapshotsToStaging(inputStream, fileName, staging)
-            destroyCurrentSession()
-            touchedSession = true
+            val staged = UserDictSyncManager.extractBackupToStaging(
+                inputStream = inputStream,
+                fileName = fileName,
+                stagingDir = staging,
+                allowPrefsOnly = includeAppPrefs,
+            )
+            val snapshots = staged.snapshots
+            val mergedNames = LinkedHashSet<String>()
 
-            // Ensure installation.yaml & deployer user_id exist before creating/merging any fresh userdb.
-            if (!File(userDir, "installation.yaml").isFile) {
+            if (snapshots.isNotEmpty()) {
+                destroyCurrentSession()
+                touchedSession = true
+
+                // Ensure installation.yaml & deployer user_id exist before creating/merging any fresh userdb.
+                if (!File(userDir, "installation.yaml").isFile) {
+                    RimeNative.nativeSyncUserData()
+                }
+
+                for (snapshot in snapshots) {
+                    if (RimeNative.nativeRestoreUserDict(snapshot.absolutePath)) {
+                        mergedNames += UserDictSyncManager.extractDbName(snapshot)
+                    }
+                }
+                require(mergedNames.isNotEmpty() || (includeAppPrefs && !staged.appPrefsJson.isNullOrBlank())) {
+                    "Failed to merge user dictionary snapshots"
+                }
+
+                // Refresh local sync/<installation_id>/*.userdb.txt snapshots with merged entries.
                 RimeNative.nativeSyncUserData()
             }
 
-            val mergedNames = LinkedHashSet<String>()
-            for (snapshot in snapshots) {
-                if (RimeNative.nativeRestoreUserDict(snapshot.absolutePath)) {
-                    mergedNames += UserDictSyncManager.extractDbName(snapshot)
-                }
-            }
-            require(mergedNames.isNotEmpty()) { "Failed to merge user dictionary snapshots" }
-
-            // Refresh local sync/<installation_id>/*.userdb.txt snapshots with merged entries.
-            RimeNative.nativeSyncUserData()
-            Result.success(UserDictSyncSummary(dictNames = mergedNames.toList()))
+            Result.success(
+                UserDictSyncSummary(
+                    dictNames = mergedNames.toList(),
+                    appPrefsJson = if (includeAppPrefs) staged.appPrefsJson else null,
+                ),
+            )
         } catch (t: Throwable) {
             Result.failure(t)
         } finally {

@@ -1,7 +1,13 @@
 package com.minrime.ime
 
+import com.minrime.ime.data.AppBackupPrefs
+import com.minrime.ime.data.UsageEntry
 import com.minrime.ime.rime.UserDictSyncManager
+import com.minrime.ime.rime.UserDictSyncSummary
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -165,9 +171,95 @@ class UserDictSyncManagerTest {
                 )
             }
             assertEquals(
-                "minrime-userdict-20270101.zip",
+                "minrime-backup-20270101.zip",
                 UserDictSyncManager.defaultBackupFileName(LocalDate.of(2027, 1, 1)),
             )
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun bundlesAndRestoresAppPrefsAlongsideUserDictsInLocalBackupZip() {
+        val root = Files.createTempDirectory("minrime_sync_prefs").toFile()
+        try {
+            val dictFile = File(root, "wanxiang_lite.userdb.txt").apply {
+                writeText(sampleWanxiangSnapshot)
+            }
+            val originalPrefs = AppBackupPrefs(
+                keyboardHeightDp = 305,
+                fuzzyEnabled = true,
+                fuzzyRuleIds = listOf("z_zh", "an_ang"),
+                englishCandidatesEnabled = true,
+                emojiSuggestionEnabled = false,
+                keyCorrectionEnabled = true,
+                contextPredictMode = "reorder",
+                autoEncodeWordsEnabled = true,
+                swipeBackspaceClearEnabled = true,
+                preeditPosition = "inline_left",
+                emojiUsage = listOf(UsageEntry("😄", 5, 10)),
+                symbolUsage = listOf(UsageEntry("()", 3, 7)),
+                phrases = listOf("我的常用语1", "Custom phrase 2"),
+            )
+
+            val zipOut = ByteArrayOutputStream()
+            val summary = UserDictSyncManager.writeUserDictZip(
+                snapshotFiles = listOf(dictFile),
+                outputStream = zipOut,
+                appPrefsJson = originalPrefs.encodeToJson(),
+            )
+            assertEquals(listOf("wanxiang_lite"), summary.dictNames)
+            assertTrue(summary.hasAppPrefs)
+
+            val staged = UserDictSyncManager.extractBackupToStaging(
+                inputStream = ByteArrayInputStream(zipOut.toByteArray()),
+                fileName = "minrime-backup-20270101.zip",
+                stagingDir = File(root, "staging"),
+                allowPrefsOnly = true,
+            )
+            assertEquals(1, staged.snapshots.size)
+            val decoded = AppBackupPrefs.decodeFromJson(staged.appPrefsJson!!)
+            assertNotNull(decoded)
+            assertEquals(originalPrefs, decoded)
+
+            // Prefs-only local backup succeeds when allowPrefsOnly=true, rejected when false (cloud sync).
+            val prefsOnlyZip = ByteArrayOutputStream()
+            val prefsOnlySummary = UserDictSyncManager.writeUserDictZip(
+                snapshotFiles = emptyList(),
+                outputStream = prefsOnlyZip,
+                appPrefsJson = originalPrefs.encodeToJson(),
+            )
+            assertEquals(0, prefsOnlySummary.count)
+            assertTrue(prefsOnlySummary.hasAppPrefs)
+
+            val prefsOnlyStaged = UserDictSyncManager.extractBackupToStaging(
+                inputStream = ByteArrayInputStream(prefsOnlyZip.toByteArray()),
+                fileName = "prefs-only.zip",
+                stagingDir = File(root, "staging_prefs_only"),
+                allowPrefsOnly = true,
+            )
+            assertTrue(prefsOnlyStaged.snapshots.isEmpty())
+            assertEquals(originalPrefs, AppBackupPrefs.decodeFromJson(prefsOnlyStaged.appPrefsJson!!))
+
+            assertThrows(IllegalArgumentException::class.java) {
+                UserDictSyncManager.extractBackupToStaging(
+                    inputStream = ByteArrayInputStream(prefsOnlyZip.toByteArray()),
+                    fileName = "prefs-only.zip",
+                    stagingDir = File(root, "staging_strict"),
+                    allowPrefsOnly = false,
+                )
+            }
+
+            // Plain .userdb.txt remains backward-compatible with null appPrefsJson.
+            val plainStaged = UserDictSyncManager.extractBackupToStaging(
+                inputStream = ByteArrayInputStream(sampleIceSnapshot.toByteArray(Charsets.UTF_8)),
+                fileName = "rime_ice.userdb.txt",
+                stagingDir = File(root, "staging_plain"),
+                allowPrefsOnly = true,
+            )
+            assertEquals(1, plainStaged.snapshots.size)
+            assertNull(plainStaged.appPrefsJson)
+            assertFalse(UserDictSyncSummary(listOf("rime_ice")).hasAppPrefs)
         } finally {
             root.deleteRecursively()
         }

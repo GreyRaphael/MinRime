@@ -12,23 +12,33 @@ import java.util.zip.ZipOutputStream
 
 data class UserDictSyncSummary(
     val dictNames: List<String>,
+    val appPrefsJson: String? = null,
 ) {
     val count: Int get() = dictNames.size
+    val hasAppPrefs: Boolean get() = !appPrefsJson.isNullOrBlank()
 }
 
+data class StagedBackup(
+    val snapshots: List<File>,
+    val appPrefsJson: String? = null,
+)
+
 /**
- * Pure JVM helper for native librime user dictionary backup/sync (.userdb.txt & .zip).
+ * Pure JVM helper for native librime user dictionary backup/sync (.userdb.txt & .zip),
+ * plus optional MinRime portable app preferences (`minrime-prefs.json`) for local backups.
  * Works uniformly across all Rime schemas (Wanxiang, rime-ice, rime-frost, etc.) and desktop
  * Rime sync exports without requiring any storage permissions (SAF stream-based).
  */
 object UserDictSyncManager {
 
+    const val APP_PREFS_ENTRY_NAME = "minrime-prefs.json"
     private const val SNAPSHOT_SUFFIX = ".userdb.txt"
+    private const val MAX_PREFS_JSON_BYTES = 1024 * 1024
     private val INSTALLATION_ID_REGEX = Regex("""^\s*installation_id\s*:\s*["']?([^"'\s#]+)["']?""")
     private val ZIP_MAGIC = byteArrayOf(0x50, 0x4B, 0x03, 0x04)
 
     fun defaultBackupFileName(date: LocalDate = LocalDate.now()): String =
-        "minrime-userdict-${date.format(DateTimeFormatter.BASIC_ISO_DATE)}.zip"
+        "minrime-backup-${date.format(DateTimeFormatter.BASIC_ISO_DATE)}.zip"
 
     internal fun readInstallationId(userDir: File): String? {
         val file = File(userDir, "installation.yaml")
@@ -71,8 +81,15 @@ object UserDictSyncManager {
         return newestByName.values.sortedBy { it.name }
     }
 
-    fun writeUserDictZip(snapshotFiles: List<File>, outputStream: OutputStream): UserDictSyncSummary {
-        require(snapshotFiles.isNotEmpty()) { "No user dictionary snapshots available to export" }
+    fun writeUserDictZip(
+        snapshotFiles: List<File>,
+        outputStream: OutputStream,
+        appPrefsJson: String? = null,
+    ): UserDictSyncSummary {
+        val includePrefs = !appPrefsJson.isNullOrBlank()
+        require(snapshotFiles.isNotEmpty() || includePrefs) {
+            "No user dictionary snapshots available to export"
+        }
         val names = mutableListOf<String>()
         ZipOutputStream(outputStream.buffered()).use { zos ->
             for (file in snapshotFiles) {
@@ -84,30 +101,45 @@ object UserDictSyncManager {
                 zos.closeEntry()
                 names += entryName.removeSuffix(SNAPSHOT_SUFFIX)
             }
+            if (includePrefs) {
+                zos.putNextEntry(ZipEntry(APP_PREFS_ENTRY_NAME))
+                zos.write(appPrefsJson!!.toByteArray(Charsets.UTF_8))
+                zos.closeEntry()
+            }
         }
-        return UserDictSyncSummary(dictNames = names)
+        return UserDictSyncSummary(
+            dictNames = names,
+            appPrefsJson = if (includePrefs) appPrefsJson else null,
+        )
     }
 
     /**
-     * Extracts one or more `*.userdb.txt` snapshots from either:
-     * - A ZIP archive (MinRime backup or desktop Rime `sync/` archive, even with multiple device subfolders)
+     * Extracts `*.userdb.txt` snapshots and optional `minrime-prefs.json` from either:
+     * - A ZIP archive (MinRime local backup, GitHub sync archive, or desktop Rime `sync/` archive)
      * - A standalone plain-text `*.userdb.txt` file exported by Rime.
      */
-    fun extractSnapshotsToStaging(
+    fun extractBackupToStaging(
         inputStream: InputStream,
         fileName: String,
         stagingDir: File,
-    ): List<File> {
+        allowPrefsOnly: Boolean = false,
+    ): StagedBackup {
         stagingDir.mkdirs()
         val buffered = BufferedInputStream(inputStream)
         val isZip = hasZipSignature(buffered)
 
         return if (isZip) {
-            extractZipSnapshots(buffered, stagingDir)
+            extractZipBackup(buffered, stagingDir, allowPrefsOnly)
         } else {
-            extractPlainSnapshot(buffered, fileName, stagingDir)
+            StagedBackup(snapshots = extractPlainSnapshot(buffered, fileName, stagingDir))
         }
     }
+
+    fun extractSnapshotsToStaging(
+        inputStream: InputStream,
+        fileName: String,
+        stagingDir: File,
+    ): List<File> = extractBackupToStaging(inputStream, fileName, stagingDir, allowPrefsOnly = false).snapshots
 
     private fun hasZipSignature(input: BufferedInputStream): Boolean {
         input.mark(ZIP_MAGIC.size)
@@ -117,9 +149,14 @@ object UserDictSyncManager {
         return read == ZIP_MAGIC.size && header.contentEquals(ZIP_MAGIC)
     }
 
-    private fun extractZipSnapshots(input: InputStream, stagingDir: File): List<File> {
+    private fun extractZipBackup(
+        input: InputStream,
+        stagingDir: File,
+        allowPrefsOnly: Boolean,
+    ): StagedBackup {
         val canonicalRoot = stagingDir.canonicalFile
         val extracted = mutableListOf<File>()
+        var prefsJson: String? = null
         ZipInputStream(input).use { zis ->
             while (true) {
                 val entry = zis.nextEntry ?: break
@@ -129,7 +166,7 @@ object UserDictSyncManager {
                     continue
                 }
                 val baseName = rawName.substringAfterLast('/')
-                if (!baseName.endsWith(SNAPSHOT_SUFFIX, ignoreCase = true) || baseName.startsWith(".")) {
+                if (baseName.startsWith(".")) {
                     zis.closeEntry()
                     continue
                 }
@@ -137,18 +174,36 @@ object UserDictSyncManager {
                 if (!outFile.path.startsWith(canonicalRoot.path + File.separator)) {
                     throw SecurityException("Invalid ZIP entry path: $rawName")
                 }
-                outFile.parentFile?.mkdirs()
-                outFile.outputStream().use { out -> zis.copyTo(out) }
-                if (isValidRimeUserDictSnapshot(outFile)) {
-                    extracted += outFile
-                } else {
-                    outFile.delete()
+
+                when {
+                    baseName.equals(APP_PREFS_ENTRY_NAME, ignoreCase = true) -> {
+                        val bytes = zis.readBytes()
+                        if (bytes.isNotEmpty() && bytes.size <= MAX_PREFS_JSON_BYTES) {
+                            prefsJson = bytes.toString(Charsets.UTF_8)
+                        }
+                    }
+
+                    baseName.endsWith(SNAPSHOT_SUFFIX, ignoreCase = true) -> {
+                        outFile.parentFile?.mkdirs()
+                        outFile.outputStream().use { out -> zis.copyTo(out) }
+                        if (isValidRimeUserDictSnapshot(outFile)) {
+                            extracted += outFile
+                        } else {
+                            outFile.delete()
+                        }
+                    }
                 }
                 zis.closeEntry()
             }
         }
-        require(extracted.isNotEmpty()) { "No valid Rime *.userdb.txt snapshot found in archive" }
-        return extracted.sortedBy { it.path }
+        val hasPrefs = !prefsJson.isNullOrBlank()
+        require(extracted.isNotEmpty() || (allowPrefsOnly && hasPrefs)) {
+            "No valid Rime *.userdb.txt snapshot found in archive"
+        }
+        return StagedBackup(
+            snapshots = extracted.sortedBy { it.path },
+            appPrefsJson = prefsJson,
+        )
     }
 
     private fun extractPlainSnapshot(

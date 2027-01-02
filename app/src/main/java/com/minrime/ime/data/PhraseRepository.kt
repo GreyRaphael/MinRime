@@ -66,6 +66,17 @@ class PhraseRepository(
         ioExecutor.execute { writeAtomically(updated) }
     }
 
+    fun replaceAll(items: List<String>) {
+        val clean = items.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        if (clean.isEmpty()) return
+        val updated = synchronized(lock) {
+            mutated = true
+            _phrases.value = clean
+            clean
+        }
+        ioExecutor.execute { writeAtomically(updated) }
+    }
+
     private fun writeAtomically(items: List<String>) {
         runCatching {
             val payload = json.encodeToString(items)

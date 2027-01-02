@@ -13,6 +13,7 @@ import com.minrime.ime.rime.FuzzyPinyinConfig
 import com.minrime.ime.rime.FuzzyRule
 import com.minrime.ime.rime.RimeFeatureOptions
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -221,6 +222,58 @@ class PrefsRepository(context: Context) {
             prefs.remove(KEY_GH_LAST_SYNC_MS)
             prefs.remove(KEY_GH_MERGED_SHAS)
         }
+    }
+
+    suspend fun exportBackupPrefs(phrases: List<String>): AppBackupPrefs {
+        val prefs = dataStore.data.first()
+        return AppBackupPrefs(
+            keyboardHeightDp = (prefs[KEY_HEIGHT] ?: MinRimeSettings.DEFAULT_KEYBOARD_HEIGHT_DP)
+                .coerceIn(MinRimeSettings.MIN_KEYBOARD_HEIGHT_DP, MinRimeSettings.MAX_KEYBOARD_HEIGHT_DP),
+            fuzzyEnabled = prefs[KEY_FUZZY_ENABLED] ?: false,
+            fuzzyRuleIds = (prefs[KEY_FUZZY_RULES] ?: FuzzyRule.DEFAULT_RULE_IDS).sorted(),
+            englishCandidatesEnabled = prefs[KEY_ENGLISH_CANDIDATES] ?: false,
+            emojiSuggestionEnabled = prefs[KEY_EMOJI_SUGGESTION] ?: true,
+            keyCorrectionEnabled = prefs[KEY_KEY_CORRECTION] ?: false,
+            contextPredictMode = ContextPredictMode.fromPref(prefs[KEY_CONTEXT_PREDICT_MODE]).prefValue,
+            autoEncodeWordsEnabled = prefs[KEY_AUTO_ENCODE_WORDS] ?: false,
+            swipeBackspaceClearEnabled = prefs[KEY_SWIPE_BACKSPACE_CLEAR] ?: false,
+            preeditPosition = PreeditPosition.fromPref(prefs[KEY_PREEDIT_POSITION]).prefValue,
+            emojiUsage = UsageRanking.decode(prefs[KEY_EMOJI_USAGE]),
+            symbolUsage = UsageRanking.decode(prefs[KEY_SYMBOL_USAGE]),
+            phrases = phrases,
+        )
+    }
+
+    suspend fun importBackupPrefs(backup: AppBackupPrefs): MinRimeSettings {
+        val validRuleIds = FuzzyRule.entries.map { it.id }.toSet()
+        val sanitizedRules = backup.fuzzyRuleIds.filter { it in validRuleIds }.toSet()
+            .ifEmpty { FuzzyRule.DEFAULT_RULE_IDS }
+        val clampedHeight = backup.keyboardHeightDp.coerceIn(
+            MinRimeSettings.MIN_KEYBOARD_HEIGHT_DP,
+            MinRimeSettings.MAX_KEYBOARD_HEIGHT_DP,
+        )
+        val predictMode = ContextPredictMode.fromPref(backup.contextPredictMode)
+        val preeditPos = PreeditPosition.fromPref(backup.preeditPosition)
+
+        dataStore.edit { prefs ->
+            prefs[KEY_HEIGHT] = clampedHeight
+            prefs[KEY_FUZZY_ENABLED] = backup.fuzzyEnabled
+            prefs[KEY_FUZZY_RULES] = sanitizedRules
+            prefs[KEY_ENGLISH_CANDIDATES] = backup.englishCandidatesEnabled
+            prefs[KEY_EMOJI_SUGGESTION] = backup.emojiSuggestionEnabled
+            prefs[KEY_KEY_CORRECTION] = backup.keyCorrectionEnabled
+            prefs[KEY_CONTEXT_PREDICT_MODE] = predictMode.prefValue
+            prefs[KEY_AUTO_ENCODE_WORDS] = backup.autoEncodeWordsEnabled
+            prefs[KEY_SWIPE_BACKSPACE_CLEAR] = backup.swipeBackspaceClearEnabled
+            prefs[KEY_PREEDIT_POSITION] = preeditPos.prefValue
+            if (backup.emojiUsage.isNotEmpty()) {
+                prefs[KEY_EMOJI_USAGE] = UsageRanking.encode(backup.emojiUsage.take(MAX_FREQUENT_EMOJIS))
+            }
+            if (backup.symbolUsage.isNotEmpty()) {
+                prefs[KEY_SYMBOL_USAGE] = UsageRanking.encode(backup.symbolUsage.take(MAX_FREQUENT_SYMBOLS))
+            }
+        }
+        return settingsFlow.first()
     }
 
     companion object {
