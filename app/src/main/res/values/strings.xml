@@ -89,6 +89,23 @@
     <string name="settings_userdict_sync_desc">Export learned words as .zip via native Rime sync, or losslessly merge .zip / .userdb.txt across devices</string>
     <string name="settings_userdict_export">Export Backup</string>
     <string name="settings_userdict_import">Import &amp; Merge</string>
+    <string name="settings_gh_sync_title">GitHub Private Repo Sync</string>
+    <string name="settings_gh_sync_not_configured">Not configured</string>
+    <string name="settings_gh_sync_configure">Configure GitHub Sync</string>
+    <string name="settings_gh_sync_now">Sync Now</string>
+    <string name="settings_gh_sync_syncing">Syncing…</string>
+    <string name="settings_gh_sync_edit">Configure</string>
+    <string name="settings_gh_sync_last_time">Last synced: %1$s</string>
+    <string name="settings_gh_sync_never">Not synced yet</string>
+    <string name="settings_gh_dialog_title">GitHub Private Repo Sync</string>
+    <string name="settings_gh_dialog_repo_label">Private Repository</string>
+    <string name="settings_gh_dialog_repo_hint">owner/repo</string>
+    <string name="settings_gh_dialog_token_label">Fine-grained Token (PAT)</string>
+    <string name="settings_gh_dialog_token_hint">github_pat_…</string>
+    <string name="settings_gh_dialog_token_keep">Saved (leave blank to keep)</string>
+    <string name="settings_gh_dialog_token_scope">Only Contents (Read &amp; Write) permission needed for this repo</string>
+    <string name="settings_gh_dialog_device_dir">Device sync folder: %1$s</string>
+    <string name="settings_gh_dialog_clear">Clear</string>
     <string name="settings_section_keyboard">Keyboard</string>
     <string name="settings_keyboard_height">Keyboard Height (%1$ddp)</string>
     <string name="settings_section_features">Input Features</string>
@@ -121,6 +138,7 @@
 
     <!-- Actions & Feedback -->
     <string name="action_add">Add</string>
+    <string name="action_save">Save</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_delete">Delete</string>
     <string name="msg_delete_candidate">Remove "%1$s" from user dictionary?</string>
@@ -131,5 +149,19 @@
     <string name="msg_userdict_export_failed">Export failed: %1$s</string>
     <string name="msg_userdict_import_success">Merged %1$d user dictionary(s)</string>
     <string name="msg_userdict_import_failed">Merge failed: %1$s</string>
+    <string name="msg_gh_sync_saved">GitHub sync configuration saved</string>
+    <string name="msg_gh_sync_cleared">GitHub sync configuration cleared</string>
+    <string name="msg_gh_sync_invalid_repo">Enter repository as owner/repo</string>
+    <string name="msg_gh_sync_token_required">Enter a GitHub Fine-grained Token</string>
+    <string name="msg_gh_sync_token_reenter">Stored token unavailable; please enter it again</string>
+    <string name="msg_gh_sync_success_merged">Synced: merged %1$d remote snapshot(s) and uploaded</string>
+    <string name="msg_gh_sync_success_uploaded">Synced: remote unchanged, uploaded local backup</string>
+    <string name="msg_gh_sync_failed">Sync failed: %1$s</string>
+    <string name="msg_gh_sync_err_401">Invalid or expired token (401)</string>
+    <string name="msg_gh_sync_err_403">Token lacks Contents Read &amp; Write permission (403)</string>
+    <string name="msg_gh_sync_err_404">Repository not found or inaccessible (404)</string>
+    <string name="msg_gh_sync_err_409">Remote conflict, please retry (409)</string>
+    <string name="msg_gh_sync_err_no_data">No local user dictionary data to sync yet</string>
+    <string name="msg_gh_sync_err_network">Network request failed</string>
     <string name="msg_native_unavailable">librime native library not bundled yet</string>
 </resources>
