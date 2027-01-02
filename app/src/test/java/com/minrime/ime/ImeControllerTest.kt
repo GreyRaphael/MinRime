@@ -626,4 +626,99 @@ class ImeControllerTest {
         assertEquals(2, ImeController.utf8ByteOffsetToCharIndex(withEmoji, 4))
         assertEquals(3, ImeController.utf8ByteOffsetToCharIndex(withEmoji, 5))
     }
+
+    @Test
+    fun expandedCandidatesSupportDynamicPagingAndSingleCharPrefetch() = runTest {
+        val allCandidates = (1..200).map { i ->
+            if (i <= 90) RimeCandidate("词语$i") else RimeCandidate(Char(0x4E00 + (i - 90)).toString())
+        }
+        val fetchedLimits = mutableListOf<Int>()
+        val bigRime = object : RimeBackend {
+            override val isReady: Boolean = true
+            override suspend fun processKey(keycode: Int, mask: Int) = RimeKeyResult(
+                handled = true,
+                context = RimeContext(
+                    composing = true,
+                    preedit = "yi",
+                    candidates = allCandidates.take(24),
+                ),
+            )
+            override suspend fun fetchCandidates(maxCandidates: Int): RimeContext {
+                fetchedLimits += maxCandidates
+                return RimeContext(
+                    composing = true,
+                    preedit = "yi",
+                    candidates = allCandidates.take(maxCandidates),
+                )
+            }
+            override suspend fun selectCandidate(index: Int) = RimeKeyResult(handled = false)
+            override suspend fun deleteCandidate(index: Int) = RimeContext()
+            override suspend fun clearComposition() = RimeContext()
+            override suspend fun setInputMode(useEnglishSchema: Boolean, asciiDirect: Boolean) {}
+            override suspend fun flushUserData() {}
+        }
+
+        val ctrl = ImeController(bigRime, FakeSink())
+        ctrl.onPrimaryLetter('y')
+        ctrl.toggleExpandCandidates()
+        assertEquals(80, ctrl.state.value.candidates.size)
+        assertTrue(ctrl.state.value.canLoadMoreCandidates)
+
+        // Turning on single-char filter when first 80 are all multi-char prefetches 240 immediately.
+        ctrl.toggleSingleCharOnly()
+        assertTrue(ctrl.state.value.singleCharOnly)
+        assertEquals(200, ctrl.state.value.candidates.size)
+        assertFalse(ctrl.state.value.canLoadMoreCandidates)
+        assertEquals(listOf(80, 240), fetchedLimits)
+
+        // Surrogate-pair Extension-B char counts as 1 codepoint; 2-char word counts as false.
+        assertTrue(ImeController.isSingleCodePoint("中"))
+        assertTrue(ImeController.isSingleCodePoint("\uD840\uDC00"))
+        assertFalse(ImeController.isSingleCodePoint("你好"))
+        assertFalse(ImeController.isSingleCodePoint(""))
+
+        // Collapsing resets single-char filter.
+        ctrl.toggleExpandCandidates()
+        assertFalse(ctrl.state.value.candidatesExpanded)
+        assertFalse(ctrl.state.value.singleCharOnly)
+    }
+
+    @Test
+    fun loadMoreCandidatesPagesUntilExhausted() = runTest {
+        val total = 150
+        val pagedRime = object : RimeBackend {
+            override val isReady: Boolean = true
+            override suspend fun processKey(keycode: Int, mask: Int) = RimeKeyResult(
+                handled = true,
+                context = RimeContext(
+                    composing = true,
+                    preedit = "ji",
+                    candidates = (1..24).map { RimeCandidate("字$it") },
+                ),
+            )
+            override suspend fun fetchCandidates(maxCandidates: Int): RimeContext {
+                val count = minOf(maxCandidates, total)
+                return RimeContext(
+                    composing = true,
+                    preedit = "ji",
+                    candidates = (1..count).map { RimeCandidate("字$it") },
+                )
+            }
+            override suspend fun selectCandidate(index: Int) = RimeKeyResult(handled = false)
+            override suspend fun deleteCandidate(index: Int) = RimeContext()
+            override suspend fun clearComposition() = RimeContext()
+            override suspend fun setInputMode(useEnglishSchema: Boolean, asciiDirect: Boolean) {}
+            override suspend fun flushUserData() {}
+        }
+
+        val ctrl = ImeController(pagedRime, FakeSink())
+        ctrl.onPrimaryLetter('j')
+        ctrl.toggleExpandCandidates()
+        assertEquals(80, ctrl.state.value.candidates.size)
+        assertTrue(ctrl.state.value.canLoadMoreCandidates)
+
+        ctrl.loadMoreCandidates()
+        assertEquals(150, ctrl.state.value.candidates.size)
+        assertFalse(ctrl.state.value.canLoadMoreCandidates)
+    }
 }

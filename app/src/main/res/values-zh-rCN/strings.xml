@@ -13,6 +13,7 @@
     <string name="cd_hide_keyboard">收起键盘</string>
     <string name="cd_expand_candidates">展开候选</string>
     <string name="cd_collapse_candidates">收起候选</string>
+    <string name="candidates_single_char">单字</string>
     <string name="cd_delete">删除</string>
     <string name="cd_symbol_lock">锁定符号面板</string>
     <string name="cd_page_up">上一页</string>

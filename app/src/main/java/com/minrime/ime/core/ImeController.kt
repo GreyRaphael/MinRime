@@ -83,6 +83,8 @@ class ImeController(
                 preeditCursorPos = 0,
                 candidates = emptyList(),
                 candidatesExpanded = false,
+                singleCharOnly = false,
+                canLoadMoreCandidates = false,
                 isSelecting = false,
                 pendingDelete = null,
             )
@@ -269,6 +271,8 @@ class ImeController(
                 lang = nextLang,
                 shift = ShiftState.OFF,
                 candidatesExpanded = false,
+                singleCharOnly = false,
+                canLoadMoreCandidates = false,
             )
         }
         syncRimeInputMode()
@@ -278,6 +282,7 @@ class ImeController(
         val englishRime = shouldUseRimeEnglish()
         val result = rime.selectCandidate(index)
         applyRimeResult(result.commitText, result.context)
+        refreshExpandedCandidatesIfNeeded()
         if (englishRime &&
             !rime.englishSchemaProvidesSmartSpacing &&
             !result.commitText.isNullOrEmpty() &&
@@ -305,9 +310,40 @@ class ImeController(
 
     suspend fun toggleExpandCandidates() = actionMutex.withLock {
         val nextExpanded = !_state.value.candidatesExpanded
-        _state.update { it.copy(candidatesExpanded = nextExpanded) }
+        _state.update {
+            it.copy(
+                candidatesExpanded = nextExpanded,
+                singleCharOnly = false,
+                canLoadMoreCandidates = false,
+            )
+        }
         if (nextExpanded && _state.value.candidates.isNotEmpty()) {
-            rime.fetchCandidates(EXPANDED_CANDIDATES)?.let { applyContext(it) }
+            fetchExpandedBatchLocked(EXPANDED_CANDIDATES)
+        }
+    }
+
+    suspend fun loadMoreCandidates() = actionMutex.withLock {
+        val current = _state.value
+        if (!current.candidatesExpanded || !current.canLoadMoreCandidates) return@withLock
+        val nextLimit = (current.candidates.size + EXPANDED_CANDIDATES)
+            .coerceAtMost(MAX_EXPANDED_CANDIDATES)
+        if (nextLimit <= current.candidates.size) {
+            _state.update { it.copy(canLoadMoreCandidates = false) }
+            return@withLock
+        }
+        fetchExpandedBatchLocked(nextLimit)
+    }
+
+    suspend fun toggleSingleCharOnly() = actionMutex.withLock {
+        val current = _state.value
+        if (!current.candidatesExpanded) return@withLock
+        val nextSingle = !current.singleCharOnly
+        _state.update { it.copy(singleCharOnly = nextSingle) }
+        if (nextSingle && current.canLoadMoreCandidates) {
+            val existingSingles = current.candidates.count { isSingleCodePoint(it.text) }
+            if (existingSingles < SINGLE_CHAR_MIN_VISIBLE && current.candidates.size < SINGLE_CHAR_PREFETCH) {
+                fetchExpandedBatchLocked(SINGLE_CHAR_PREFETCH)
+            }
         }
     }
 
@@ -324,6 +360,8 @@ class ImeController(
             current.copy(
                 panel = target,
                 candidatesExpanded = false,
+                singleCharOnly = false,
+                canLoadMoreCandidates = false,
                 isSelecting = false,
                 pendingDelete = null,
             )
@@ -335,6 +373,8 @@ class ImeController(
             it.copy(
                 panel = ActivePanel.QWERTY,
                 candidatesExpanded = false,
+                singleCharOnly = false,
+                canLoadMoreCandidates = false,
                 isSelecting = false,
                 pendingDelete = null,
             )
@@ -449,8 +489,19 @@ class ImeController(
     }
 
     private suspend fun refreshExpandedCandidatesIfNeeded() {
-        if (_state.value.candidatesExpanded && _state.value.candidates.isNotEmpty()) {
-            rime.fetchCandidates(EXPANDED_CANDIDATES)?.let { applyContext(it) }
+        val current = _state.value
+        if (current.candidatesExpanded && current.candidates.isNotEmpty()) {
+            val targetLimit = if (current.singleCharOnly) SINGLE_CHAR_PREFETCH else EXPANDED_CANDIDATES
+            fetchExpandedBatchLocked(targetLimit)
+        }
+    }
+
+    private suspend fun fetchExpandedBatchLocked(limit: Int) {
+        val fetched = rime.fetchCandidates(limit) ?: return
+        applyContext(fetched)
+        val hasMore = fetched.candidates.size >= limit && limit < MAX_EXPANDED_CANDIDATES
+        _state.update {
+            it.copy(canLoadMoreCandidates = it.candidatesExpanded && hasMore)
         }
     }
 
@@ -459,17 +510,16 @@ class ImeController(
         // only commit finalized text via commitText(). This guarantees compatibility with RustDesk,
         // Flutter, SSH terminals, VNC, and games without any package blacklist.
         val cursorCharIndex = utf8ByteOffsetToCharIndex(context.preedit, context.cursorPos)
+        val active = context.composing || context.candidates.isNotEmpty()
         _state.update {
             it.copy(
                 composing = context.composing,
                 preedit = context.preedit,
                 preeditCursorPos = cursorCharIndex,
                 candidates = context.candidates,
-                candidatesExpanded = if (context.composing || context.candidates.isNotEmpty()) {
-                    it.candidatesExpanded
-                } else {
-                    false
-                },
+                candidatesExpanded = if (active) it.candidatesExpanded else false,
+                singleCharOnly = if (active && it.candidatesExpanded) it.singleCharOnly else false,
+                canLoadMoreCandidates = if (active && it.candidatesExpanded) it.canLoadMoreCandidates else false,
             )
         }
     }
@@ -493,10 +543,16 @@ class ImeController(
         private const val X11_KEY_LEFT = 0xff51
         private const val X11_KEY_RIGHT = 0xff53
         private const val EXPANDED_CANDIDATES = 80
+        private const val SINGLE_CHAR_PREFETCH = 240
+        private const val SINGLE_CHAR_MIN_VISIBLE = 24
+        private const val MAX_EXPANDED_CANDIDATES = 400
         private val PAIRED_BRACKET_SYMBOLS = setOf(
             "()", "（）", "[]", "【】", "{}", "《》", "<>", "「」",
             "『』", "\"\"", "“”", "''", "‘’", "〔〕", "〈〉", "〖〗",
         )
+
+        internal fun isSingleCodePoint(text: String): Boolean =
+            text.isNotEmpty() && text.codePointCount(0, text.length) == 1
 
         /**
          * Converts librime's UTF-8 byte offset (`composition.cursor_pos`) into a safe UTF-16

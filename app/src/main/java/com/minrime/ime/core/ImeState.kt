@@ -48,6 +48,8 @@ data class ImeUiState(
     val preeditCursorPos: Int = 0,
     val candidates: List<RimeCandidate> = emptyList(),
     val candidatesExpanded: Boolean = false,
+    val singleCharOnly: Boolean = false,
+    val canLoadMoreCandidates: Boolean = false,
     val isSelecting: Boolean = false,
     val symbolLocked: Boolean = false,
     val pendingDelete: PendingCandidateDelete? = null,

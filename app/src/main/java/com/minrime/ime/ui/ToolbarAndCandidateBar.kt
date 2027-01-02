@@ -24,7 +24,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -34,6 +35,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,6 +59,7 @@ import com.minrime.ime.core.ActivePanel
 import com.minrime.ime.core.ImeUiState
 import com.minrime.ime.data.PreeditPosition
 import com.minrime.ime.rime.RimeCandidate
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlin.math.roundToInt
 
 private val CompactLineHeightStyle = LineHeightStyle(
@@ -529,11 +536,52 @@ private fun DeleteCandidateConfirmBar(
 fun ExpandedCandidatesPanel(
     candidates: List<RimeCandidate>,
     heightDp: Int,
+    singleCharOnly: Boolean,
+    canLoadMore: Boolean,
     onSelect: (Int) -> Unit,
     onLongPress: (Int, String) -> Unit,
+    onToggleSingleChar: () -> Unit,
+    onLoadMore: () -> Unit,
     onBackspace: () -> Unit,
     onCollapse: () -> Unit,
 ) {
+    val visibleEntries = remember(candidates, singleCharOnly) {
+        if (!singleCharOnly) {
+            candidates.mapIndexed { idx, cand -> idx to cand }
+        } else {
+            candidates.mapIndexedNotNull { idx, cand ->
+                if (cand.text.isNotEmpty() && cand.text.codePointCount(0, cand.text.length) == 1) {
+                    idx to cand
+                } else {
+                    null
+                }
+            }
+        }
+    }
+    val gridState = rememberLazyGridState()
+    var lastRequestedTotal by remember { mutableIntStateOf(-1) }
+
+    LaunchedEffect(candidates.size, singleCharOnly) {
+        if (candidates.size < lastRequestedTotal) {
+            lastRequestedTotal = -1
+        }
+    }
+
+    LaunchedEffect(gridState, candidates.size, visibleEntries.size, canLoadMore) {
+        if (!canLoadMore) return@LaunchedEffect
+        snapshotFlow {
+            val lastVisible = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+            visibleEntries.size < 16 || (visibleEntries.isNotEmpty() && lastVisible >= visibleEntries.lastIndex - 8)
+        }
+            .distinctUntilChanged()
+            .collect { nearEnd ->
+                if (nearEnd && canLoadMore && lastRequestedTotal != candidates.size) {
+                    lastRequestedTotal = candidates.size
+                    onLoadMore()
+                }
+            }
+    }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -542,14 +590,18 @@ fun ExpandedCandidatesPanel(
             .padding(6.dp),
     ) {
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 76.dp),
+            state = gridState,
+            columns = GridCells.Adaptive(minSize = if (singleCharOnly) 56.dp else 76.dp),
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight(),
             horizontalArrangement = Arrangement.spacedBy(5.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            itemsIndexed(candidates) { index, candidate ->
+            items(
+                items = visibleEntries,
+                key = { (rimeIndex, _) -> rimeIndex },
+            ) { (rimeIndex, candidate) ->
                 val comment = candidate.comment
                 Column(
                     modifier = Modifier
@@ -557,8 +609,8 @@ fun ExpandedCandidatesPanel(
                         .clip(RoundedCornerShape(8.dp))
                         .background(MinRimeColors.KeySurface)
                         .combinedClickable(
-                            onClick = { onSelect(index) },
-                            onLongClick = { onLongPress(index, candidate.text) },
+                            onClick = { onSelect(rimeIndex) },
+                            onLongClick = { onLongPress(rimeIndex, candidate.text) },
                         )
                         .padding(horizontal = 6.dp, vertical = 3.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -567,7 +619,7 @@ fun ExpandedCandidatesPanel(
                     if (comment.isNotEmpty()) {
                         Text(
                             text = comment,
-                            color = if (index == 0) {
+                            color = if (rimeIndex == 0) {
                                 MinRimeColors.Accent.copy(alpha = 0.78f)
                             } else {
                                 MinRimeColors.TextSecondary
@@ -580,9 +632,9 @@ fun ExpandedCandidatesPanel(
                     }
                     Text(
                         text = candidate.text,
-                        color = if (index == 0) MinRimeColors.Accent else MinRimeColors.TextPrimary,
+                        color = if (rimeIndex == 0) MinRimeColors.Accent else MinRimeColors.TextPrimary,
                         style = CandidateWordTextStyle.copy(fontSize = 17.sp, lineHeight = 19.sp),
-                        fontWeight = if (index == 0) FontWeight.SemiBold else FontWeight.Normal,
+                        fontWeight = if (rimeIndex == 0) FontWeight.SemiBold else FontWeight.Normal,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -612,6 +664,31 @@ fun ExpandedCandidatesPanel(
                     contentDescription = stringResource(R.string.cd_delete),
                     tint = MinRimeColors.IconIdle,
                     modifier = Modifier.size(20.dp),
+                )
+            }
+            val filterShape = RoundedCornerShape(8.dp)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .clip(filterShape)
+                    .background(if (singleCharOnly) MinRimeColors.ToggleActiveBg else MinRimeColors.KeyFuncSurface)
+                    .then(
+                        if (singleCharOnly) {
+                            Modifier.border(1.dp, MinRimeColors.ToggleActiveBorder, filterShape)
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .clickable(onClick = onToggleSingleChar),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(R.string.candidates_single_char),
+                    color = if (singleCharOnly) Color.White else MinRimeColors.IconIdle,
+                    fontSize = 12.5.sp,
+                    fontWeight = if (singleCharOnly) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 1,
                 )
             }
             Box(

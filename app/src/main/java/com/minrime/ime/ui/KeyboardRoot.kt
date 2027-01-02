@@ -106,8 +106,12 @@ fun KeyboardRoot(
                     ExpandedCandidatesPanel(
                         candidates = uiState.candidates,
                         heightDp = settings.keyboardHeightDp,
+                        singleCharOnly = uiState.singleCharOnly,
+                        canLoadMore = uiState.canLoadMoreCandidates,
                         onSelect = { idx -> scope.launch { controller.onSelectCandidate(idx) } },
                         onLongPress = { idx, text -> controller.requestDeleteCandidate(idx, text) },
+                        onToggleSingleChar = { scope.launch { controller.toggleSingleCharOnly() } },
+                        onLoadMore = { scope.launch { controller.loadMoreCandidates() } },
                         onBackspace = { scope.launch { controller.onBackspace() } },
                         onCollapse = { scope.launch { controller.toggleExpandCandidates() } },
                     )

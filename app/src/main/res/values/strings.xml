@@ -13,6 +13,7 @@
     <string name="cd_hide_keyboard">Hide Keyboard</string>
     <string name="cd_expand_candidates">Expand Candidates</string>
     <string name="cd_collapse_candidates">Collapse Candidates</string>
+    <string name="candidates_single_char">Char</string>
     <string name="cd_delete">Delete</string>
     <string name="cd_symbol_lock">Lock Symbol Panel</string>
     <string name="cd_page_up">Previous Page</string>
