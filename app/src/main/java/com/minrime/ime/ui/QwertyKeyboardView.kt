@@ -388,19 +388,7 @@ class QwertyKeyboardView(context: Context) : View(context) {
             val swipe = key.swipeUp
 
             if (swipe != null) {
-                val subTopHeight = -subTextPaint.ascent() * 0.78f
-                val subBottom = subTextPaint.descent()
-                val mainCapHeight = -mainTextPaint.ascent() * 0.75f
-                val pairGap = (key.rect.height() * 0.045f).coerceIn(2.0f * density, 3.5f * density)
-                val totalHeight = subTopHeight + subBottom + pairGap + mainCapHeight
-                val blockTop = key.rect.centerY() - totalHeight / 2f - 0.5f * density
-
-                val subBaseline = blockTop + subTopHeight
-                val mainBaseline = subBaseline + subBottom + pairGap + mainCapHeight
-
-                subTextPaint.color = if (active?.isSwipingUp == true) toggleActiveBorderColor else 0xFF8F98A8.toInt()
-                canvas.drawText(swipe, cx, subBaseline, subTextPaint)
-                canvas.drawText(label, cx, mainBaseline, mainTextPaint)
+                drawDualLabel(canvas, key, label, swipe, active?.isSwipingUp == true)
             } else {
                 val cy = key.rect.centerY() - (mainTextPaint.ascent() + mainTextPaint.descent()) / 2f
                 canvas.drawText(label, cx, cy, mainTextPaint)
@@ -435,6 +423,18 @@ class QwertyKeyboardView(context: Context) : View(context) {
                     drawLangKey(canvas, key, funcSize)
                 }
 
+                key.kind == KeyKind.SYMBOL && lang == InputLang.PINYIN -> {
+                    mainTextPaint.textSize = funcSize
+                    mainTextPaint.color = textPrimaryColor
+                    drawDualLabel(
+                        canvas = canvas,
+                        key = key,
+                        mainLabel = resolveFunctionalLabel(key, active),
+                        subLabel = "`",
+                        swipeActive = active?.isSwipingUp == true,
+                    )
+                }
+
                 else -> {
                     val label = resolveFunctionalLabel(key, active)
                     mainTextPaint.textSize = when (key.kind) {
@@ -451,6 +451,29 @@ class QwertyKeyboardView(context: Context) : View(context) {
                 }
             }
         }
+    }
+
+    private fun drawDualLabel(
+        canvas: Canvas,
+        key: KeySpec,
+        mainLabel: String,
+        subLabel: String,
+        swipeActive: Boolean,
+    ) {
+        val cx = key.rect.centerX()
+        val subTopHeight = -subTextPaint.ascent() * 0.78f
+        val subBottom = subTextPaint.descent()
+        val mainCapHeight = -mainTextPaint.ascent() * 0.75f
+        val pairGap = (key.rect.height() * 0.045f).coerceIn(2.0f * density, 3.5f * density)
+        val totalHeight = subTopHeight + subBottom + pairGap + mainCapHeight
+        val blockTop = key.rect.centerY() - totalHeight / 2f - 0.5f * density
+
+        val subBaseline = blockTop + subTopHeight
+        val mainBaseline = subBaseline + subBottom + pairGap + mainCapHeight
+
+        subTextPaint.color = if (swipeActive) toggleActiveBorderColor else 0xFF8F98A8.toInt()
+        canvas.drawText(subLabel, cx, subBaseline, subTextPaint)
+        canvas.drawText(mainLabel, cx, mainBaseline, mainTextPaint)
     }
 
     private fun drawCenteredIcon(
