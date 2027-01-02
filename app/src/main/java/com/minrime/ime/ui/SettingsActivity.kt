@@ -82,6 +82,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.minrime.ime.MinRimeApplication
 import com.minrime.ime.R
+import com.minrime.ime.data.AppBackupPrefs
 import com.minrime.ime.data.AppContainer
 import com.minrime.ime.data.GitHubSyncConfig
 import com.minrime.ime.data.MinRimeSettings
@@ -240,14 +241,20 @@ private fun SettingsScreen(
                     )
                     return@launch
                 }
+                val backupPrefsJson = container.prefs
+                    .exportBackupPrefs(container.phrases.phrases.value)
+                    .encodeToJson()
                 val exportResult = stream.use { out ->
-                    container.rimeEngine.exportUserDictZip(out)
+                    container.rimeEngine.exportUserDictZip(out, appPrefsJson = backupPrefsJson)
                 }
                 exportResult
                     .onSuccess { summary ->
-                        snackbarHostState.showSnackbar(
-                            context.getString(R.string.msg_userdict_export_success, summary.count),
-                        )
+                        val msg = if (summary.count > 0) {
+                            context.getString(R.string.msg_userdict_export_success, summary.count)
+                        } else {
+                            context.getString(R.string.msg_userdict_export_success_prefs_only)
+                        }
+                        snackbarHostState.showSnackbar(msg)
                     }
                     .onFailure { err ->
                         runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
@@ -271,7 +278,7 @@ private fun SettingsScreen(
         scope.launch {
             syncInProgress = true
             try {
-                val fileName = queryDisplayName(context, uri) ?: "userdict.zip"
+                val fileName = queryDisplayName(context, uri) ?: "backup.zip"
                 val stream = context.contentResolver.openInputStream(uri)
                 if (stream == null) {
                     snackbarHostState.showSnackbar(
@@ -279,22 +286,40 @@ private fun SettingsScreen(
                     )
                     return@launch
                 }
-                stream.use { input ->
-                    container.rimeEngine.importUserDictBackup(input, fileName)
-                        .onSuccess { summary ->
-                            snackbarHostState.showSnackbar(
-                                context.getString(R.string.msg_userdict_import_success, summary.count),
-                            )
-                        }
-                        .onFailure { err ->
-                            snackbarHostState.showSnackbar(
-                                context.getString(
-                                    R.string.msg_userdict_import_failed,
-                                    err.message ?: "error",
-                                ),
-                            )
-                        }
+                val importResult = stream.use { input ->
+                    container.rimeEngine.importUserDictBackup(input, fileName, includeAppPrefs = true)
                 }
+                importResult
+                    .onSuccess { summary ->
+                        val restoredPrefs = summary.appPrefsJson?.let { AppBackupPrefs.decodeFromJson(it) }
+                        if (restoredPrefs != null) {
+                            val updatedSettings = container.prefs.importBackupPrefs(restoredPrefs)
+                            if (restoredPrefs.phrases.isNotEmpty()) {
+                                container.phrases.replaceAll(restoredPrefs.phrases)
+                            }
+                            container.rimeEngine.applySettingsSnapshot(
+                                updatedSettings.fuzzyPinyin,
+                                updatedSettings.rimeFeatures,
+                            )
+                        }
+                        val msg = when {
+                            summary.count > 0 && restoredPrefs != null ->
+                                context.getString(R.string.msg_userdict_import_success_both, summary.count)
+                            restoredPrefs != null ->
+                                context.getString(R.string.msg_userdict_import_success_prefs_only)
+                            else ->
+                                context.getString(R.string.msg_userdict_import_success, summary.count)
+                        }
+                        snackbarHostState.showSnackbar(msg)
+                    }
+                    .onFailure { err ->
+                        snackbarHostState.showSnackbar(
+                            context.getString(
+                                R.string.msg_userdict_import_failed,
+                                err.message ?: "error",
+                            ),
+                        )
+                    }
             } finally {
                 syncInProgress = false
             }
@@ -515,8 +540,12 @@ private fun SettingsScreen(
                                         token = pat,
                                         deviceId = effectiveDeviceId,
                                         previouslyMergedShas = settings.gitHubSync.mergedShas,
-                                        importBackup = container.rimeEngine::importUserDictBackup,
-                                        exportBackup = container.rimeEngine::exportUserDictZip,
+                                        importBackup = { input, name ->
+                                            container.rimeEngine.importUserDictBackup(input, name, includeAppPrefs = false)
+                                        },
+                                        exportBackup = { out ->
+                                            container.rimeEngine.exportUserDictZip(out, appPrefsJson = null)
+                                        },
                                     ).onSuccess { outcome ->
                                         container.prefs.recordGitHubSyncSuccess(
                                             syncedAtEpochMs = outcome.syncedAtEpochMs,
