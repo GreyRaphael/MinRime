@@ -66,6 +66,7 @@ fun KeyboardRoot(
             if (showFloatingEarTab) {
                 FloatingPreeditEarTab(
                     preedit = uiState.preedit,
+                    cursorPos = uiState.preeditCursorPos,
                     onClick = { scope.launch { controller.onCommitRawPreedit() } },
                     onBoundsChanged = onPreeditTabBoundsChanged,
                 )
@@ -302,7 +303,7 @@ private fun QwertyKeyboardHost(
             }
 
             override fun onSpaceSlide(steps: Int) {
-                controller.onSpaceSlide(steps)
+                scope.launch { controller.onSpaceSlide(steps) }
             }
 
             override fun onToggleLanguage() {

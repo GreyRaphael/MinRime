@@ -45,6 +45,7 @@ data class ImeUiState(
     val enterAction: EnterAction = EnterAction.DEFAULT,
     val composing: Boolean = false,
     val preedit: String = "",
+    val preeditCursorPos: Int = 0,
     val candidates: List<RimeCandidate> = emptyList(),
     val candidatesExpanded: Boolean = false,
     val isSelecting: Boolean = false,

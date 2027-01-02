@@ -53,22 +53,37 @@ class ImeControllerTest {
     ) : RimeBackend {
         override var isReady: Boolean = true
         var buffer = StringBuilder()
+        var cursorIndex = 0
         var useEnglishSchema = false
         var asciiDirect = false
         val deletedIndices = mutableListOf<Int>()
 
         override suspend fun processKey(keycode: Int, mask: Int): RimeKeyResult {
-            if (keycode == 0xff08) {
-                if (buffer.isNotEmpty()) buffer.deleteCharAt(buffer.length - 1)
-                return RimeKeyResult(handled = true, context = currentContext())
+            when (keycode) {
+                0xff08 -> {
+                    if (cursorIndex > 0) {
+                        buffer.deleteCharAt(cursorIndex - 1)
+                        cursorIndex--
+                    }
+                }
+                0xff51 -> {
+                    if (cursorIndex > 0) cursorIndex--
+                }
+                0xff53 -> {
+                    if (cursorIndex < buffer.length) cursorIndex++
+                }
+                else -> {
+                    buffer.insert(cursorIndex, keycode.toChar())
+                    cursorIndex++
+                }
             }
-            buffer.append(keycode.toChar())
             return RimeKeyResult(handled = true, context = currentContext())
         }
 
         override suspend fun selectCandidate(index: Int): RimeKeyResult {
             val chosen = if (buffer.toString() == "nihao" && index == 0) "你好" else buffer.toString()
             buffer.clear()
+            cursorIndex = 0
             return RimeKeyResult(handled = true, commitText = chosen, context = RimeContext())
         }
 
@@ -79,6 +94,7 @@ class ImeControllerTest {
 
         override suspend fun clearComposition(): RimeContext {
             buffer.clear()
+            cursorIndex = 0
             return RimeContext()
         }
 
@@ -89,6 +105,7 @@ class ImeControllerTest {
 
         override suspend fun flushUserData() {
             buffer.clear()
+            cursorIndex = 0
         }
 
         private fun currentContext(): RimeContext {
@@ -99,7 +116,8 @@ class ImeControllerTest {
             } else {
                 listOf(RimeCandidate(text))
             }
-            return RimeContext(composing = true, preedit = text, candidates = cands)
+            val utf8Cursor = text.substring(0, cursorIndex).toByteArray(Charsets.UTF_8).size
+            return RimeContext(composing = true, preedit = text, cursorPos = utf8Cursor, candidates = cands)
         }
     }
 
@@ -560,5 +578,52 @@ class ImeControllerTest {
         ctrl.toggleExpandCandidates()
         assertFalse(ctrl.state.value.candidatesExpanded)
         assertEquals(0, lastFetchedLimit)
+    }
+
+    @Test
+    fun spaceSlideWhileComposingMovesRimeCursorAndEditsMidPinyin() = runTest {
+        val rime = FakeRime()
+        val sink = FakeSink()
+        val ctrl = ImeController(rime, sink)
+
+        // Mistype "womne" instead of "women".
+        "womne".forEach { ctrl.onPrimaryLetter(it) }
+        assertEquals("womne", ctrl.state.value.preedit)
+        assertEquals(5, ctrl.state.value.preeditCursorPos)
+
+        // Slide left 1 step (between 'n' and 'e'), delete 'n', slide right 1, insert 'n' -> "women".
+        ctrl.onSpaceSlide(-1)
+        assertEquals(4, ctrl.state.value.preeditCursorPos)
+        assertTrue(sink.keyEvents.isEmpty())
+
+        ctrl.onBackspace()
+        assertEquals("wome", ctrl.state.value.preedit)
+        assertEquals(3, ctrl.state.value.preeditCursorPos)
+
+        ctrl.onSpaceSlide(1)
+        assertEquals(4, ctrl.state.value.preeditCursorPos)
+        ctrl.onPrimaryLetter('n')
+        assertEquals("women", ctrl.state.value.preedit)
+        assertEquals(5, ctrl.state.value.preeditCursorPos)
+        assertTrue(sink.keyEvents.isEmpty())
+    }
+
+    @Test
+    fun utf8ByteOffsetToCharIndexHandlesAsciiCjkAndEmoji() {
+        assertEquals(0, ImeController.utf8ByteOffsetToCharIndex("abc", 0))
+        assertEquals(2, ImeController.utf8ByteOffsetToCharIndex("abc", 2))
+        assertEquals(3, ImeController.utf8ByteOffsetToCharIndex("abc", 99))
+        assertEquals(0, ImeController.utf8ByteOffsetToCharIndex("abc", -3))
+
+        // Confirmed Chinese prefix ("我们" = 6 UTF-8 bytes, 2 UTF-16 chars) + "quchifan"
+        val mixed = "我们quchifan"
+        assertEquals(2, ImeController.utf8ByteOffsetToCharIndex(mixed, 6))
+        assertEquals(4, ImeController.utf8ByteOffsetToCharIndex(mixed, 8))
+        assertEquals(mixed.length, ImeController.utf8ByteOffsetToCharIndex(mixed, mixed.toByteArray().size))
+
+        // 4-byte emoji (2 UTF-16 chars) + "a"
+        val withEmoji = "😄a"
+        assertEquals(2, ImeController.utf8ByteOffsetToCharIndex(withEmoji, 4))
+        assertEquals(3, ImeController.utf8ByteOffsetToCharIndex(withEmoji, 5))
     }
 }

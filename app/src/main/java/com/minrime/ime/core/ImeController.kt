@@ -4,6 +4,7 @@ import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import com.minrime.ime.rime.RimeBackend
 import com.minrime.ime.rime.RimeContext
+import kotlin.math.abs
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -79,6 +80,7 @@ class ImeController(
             it.copy(
                 composing = false,
                 preedit = "",
+                preeditCursorPos = 0,
                 candidates = emptyList(),
                 candidatesExpanded = false,
                 isSelecting = false,
@@ -178,9 +180,21 @@ class ImeController(
         }
     }
 
-    fun onSpaceSlide(steps: Int) {
-        if (_state.value.composing || steps == 0) return
-        cursorHandler.moveHorizontal(steps)
+    suspend fun onSpaceSlide(steps: Int) = actionMutex.withLock {
+        if (steps == 0) return@withLock
+        if (_state.value.composing) {
+            if (!rime.isReady) return@withLock
+            val keycode = if (steps > 0) X11_KEY_RIGHT else X11_KEY_LEFT
+            repeat(abs(steps)) {
+                val result = rime.processKey(keycode)
+                applyRimeResult(result.commitText, result.context)
+                if (!result.context.composing) return@repeat
+            }
+            refreshExpandedCandidatesIfNeeded()
+        } else {
+            dismissPredictionIfActive()
+            cursorHandler.moveHorizontal(steps)
+        }
     }
 
     suspend fun onBackspace() = actionMutex.withLock {
@@ -444,10 +458,12 @@ class ImeController(
         // Align with fcitx5-rime Android (PreeditMode::No): keep preedit inside MinRime's UI and
         // only commit finalized text via commitText(). This guarantees compatibility with RustDesk,
         // Flutter, SSH terminals, VNC, and games without any package blacklist.
+        val cursorCharIndex = utf8ByteOffsetToCharIndex(context.preedit, context.cursorPos)
         _state.update {
             it.copy(
                 composing = context.composing,
                 preedit = context.preedit,
+                preeditCursorPos = cursorCharIndex,
                 candidates = context.candidates,
                 candidatesExpanded = if (context.composing || context.candidates.isNotEmpty()) {
                     it.candidatesExpanded
@@ -474,10 +490,33 @@ class ImeController(
 
     companion object {
         private const val X11_KEY_BACKSPACE = 0xff08
+        private const val X11_KEY_LEFT = 0xff51
+        private const val X11_KEY_RIGHT = 0xff53
         private const val EXPANDED_CANDIDATES = 80
         private val PAIRED_BRACKET_SYMBOLS = setOf(
             "()", "（）", "[]", "【】", "{}", "《》", "<>", "「」",
             "『』", "\"\"", "“”", "''", "‘’", "〔〕", "〈〉", "〖〗",
         )
+
+        /**
+         * Converts librime's UTF-8 byte offset (`composition.cursor_pos`) into a safe UTF-16
+         * char index inside [text] so mid-string preedit carets align accurately with CJK/emoji.
+         */
+        internal fun utf8ByteOffsetToCharIndex(text: String, byteOffset: Int): Int {
+            if (byteOffset <= 0 || text.isEmpty()) return 0
+            var bytes = 0
+            var index = 0
+            while (index < text.length && bytes < byteOffset) {
+                val cp = text.codePointAt(index)
+                bytes += when {
+                    cp <= 0x7F -> 1
+                    cp <= 0x7FF -> 2
+                    cp <= 0xFFFF -> 3
+                    else -> 4
+                }
+                index += Character.charCount(cp)
+            }
+            return index.coerceIn(0, text.length)
+        }
     }
 }

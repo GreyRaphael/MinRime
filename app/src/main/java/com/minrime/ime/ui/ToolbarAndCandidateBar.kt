@@ -89,12 +89,14 @@ private val TopBarHeight = 45.dp
 @Composable
 fun FloatingPreeditEarTab(
     preedit: String,
+    cursorPos: Int,
     onClick: () -> Unit,
     onBoundsChanged: (AndroidRect) -> Unit,
 ) {
     val scrollState = rememberScrollState()
-    LaunchedEffect(preedit) {
-        scrollState.scrollTo(scrollState.maxValue)
+    LaunchedEffect(preedit, cursorPos, scrollState.maxValue) {
+        val target = computePreeditScrollTarget(preedit, cursorPos, scrollState.maxValue)
+        scrollState.scrollTo(target)
     }
     Row(
         modifier = Modifier
@@ -127,17 +129,67 @@ fun FloatingPreeditEarTab(
                 }
                 .padding(start = 9.dp, end = 9.dp, top = 2.dp, bottom = 1.dp),
         ) {
-            Row(modifier = Modifier.horizontalScroll(scrollState)) {
+            Row(
+                modifier = Modifier.horizontalScroll(scrollState),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PreeditTextWithCaret(preedit = preedit, cursorPos = cursorPos)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PreeditTextWithCaret(
+    preedit: String,
+    cursorPos: Int,
+) {
+    val caret = cursorPos.coerceIn(0, preedit.length)
+    if (caret >= preedit.length) {
+        Text(
+            text = preedit,
+            color = MinRimeColors.Accent,
+            style = PreeditTextStyle,
+            maxLines = 1,
+            softWrap = false,
+        )
+    } else {
+        val before = preedit.substring(0, caret)
+        val after = preedit.substring(caret)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (before.isNotEmpty()) {
                 Text(
-                    text = preedit,
+                    text = before,
                     color = MinRimeColors.Accent,
                     style = PreeditTextStyle,
                     maxLines = 1,
                     softWrap = false,
                 )
             }
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = 0.5.dp)
+                    .width(1.5.dp)
+                    .height(11.dp)
+                    .clip(RoundedCornerShape(1.dp))
+                    .background(Color.White),
+            )
+            Text(
+                text = after,
+                color = MinRimeColors.Accent.copy(alpha = 0.72f),
+                style = PreeditTextStyle,
+                maxLines = 1,
+                softWrap = false,
+            )
         }
     }
+}
+
+private fun computePreeditScrollTarget(preedit: String, cursorPos: Int, maxScroll: Int): Int {
+    if (maxScroll <= 0 || preedit.isEmpty()) return 0
+    val caret = cursorPos.coerceIn(0, preedit.length)
+    if (caret >= preedit.length) return maxScroll
+    return ((caret.toFloat() / preedit.length) * maxScroll).roundToInt().coerceIn(0, maxScroll)
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -184,6 +236,7 @@ fun ToolbarAndCandidateBar(
                         } else {
                             ""
                         },
+                        inlineCursorPos = state.preeditCursorPos,
                         expanded = state.candidatesExpanded,
                         onCommitRawPreedit = onCommitRawPreedit,
                         onSelect = onSelectCandidate,
@@ -296,6 +349,7 @@ private fun ToolbarIconButton(
 private fun CandidateStrip(
     candidates: List<RimeCandidate>,
     inlinePreedit: String,
+    inlineCursorPos: Int,
     expanded: Boolean,
     onCommitRawPreedit: () -> Unit,
     onSelect: (Int) -> Unit,
@@ -318,8 +372,9 @@ private fun CandidateStrip(
     ) {
         if (inlinePreedit.isNotEmpty()) {
             val scrollState = rememberScrollState()
-            LaunchedEffect(inlinePreedit) {
-                scrollState.scrollTo(scrollState.maxValue)
+            LaunchedEffect(inlinePreedit, inlineCursorPos, scrollState.maxValue) {
+                val target = computePreeditScrollTarget(inlinePreedit, inlineCursorPos, scrollState.maxValue)
+                scrollState.scrollTo(target)
             }
             val pillShape = RoundedCornerShape(7.dp)
             Spacer(Modifier.width(8.dp))
@@ -334,14 +389,11 @@ private fun CandidateStrip(
                     .padding(horizontal = 7.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                Row(modifier = Modifier.horizontalScroll(scrollState)) {
-                    Text(
-                        text = inlinePreedit,
-                        color = MinRimeColors.Accent,
-                        style = PreeditTextStyle,
-                        maxLines = 1,
-                        softWrap = false,
-                    )
+                Row(
+                    modifier = Modifier.horizontalScroll(scrollState),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PreeditTextWithCaret(preedit = inlinePreedit, cursorPos = inlineCursorPos)
                 }
             }
             Spacer(Modifier.width(6.dp))
