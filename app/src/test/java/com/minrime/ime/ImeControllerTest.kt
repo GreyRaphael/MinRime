@@ -713,13 +713,13 @@ class ImeControllerTest {
     }
 
     @Test
-    fun symbolSwipeUpSendsBacktickToRimeForAuxiliaryAndReverseLookup() = runTest {
+    fun backtickLookupSwipeUpSendsBacktickToRimeForAuxiliaryAndReverseLookup() = runTest {
         val rime = FakeRime()
         val sink = FakeSink()
         val ctrl = ImeController(rime, sink)
 
         // Idle -> backtick enters reverse lookup (e.g. wanxiang `huohuohuo).
-        ctrl.onSymbolSwipeUp()
+        ctrl.onBacktickLookup()
         assertTrue(ctrl.state.value.composing)
         assertEquals("`", ctrl.state.value.preedit)
         assertTrue(sink.committed.isEmpty())
@@ -727,7 +727,7 @@ class ImeControllerTest {
         // Composing pinyin -> backtick appends auxiliary lookup delimiter (e.g. yi`huo).
         ctrl.onClearComposing()
         "yi".forEach { ctrl.onPrimaryLetter(it) }
-        ctrl.onSymbolSwipeUp()
+        ctrl.onBacktickLookup()
         "huo".forEach { ctrl.onPrimaryLetter(it) }
         assertEquals("yi`huo", ctrl.state.value.preedit)
 
@@ -742,7 +742,7 @@ class ImeControllerTest {
         }
         val fallbackSink = FakeSink()
         val fallbackCtrl = ImeController(rejectingRime, fallbackSink)
-        fallbackCtrl.onSymbolSwipeUp()
+        fallbackCtrl.onBacktickLookup()
         assertEquals(listOf("`"), fallbackSink.committed)
     }
 

@@ -39,7 +39,7 @@ class QwertyKeyboardView(context: Context) : View(context) {
         fun onClearComposing()
         fun onOpenNumber()
         fun onOpenSymbol()
-        fun onSymbolSwipeUp()
+        fun onBacktickLookup()
         fun onSpace()
         fun onSpaceSlide(steps: Int)
         fun onToggleLanguage()
@@ -335,7 +335,7 @@ class QwertyKeyboardView(context: Context) : View(context) {
         if (hasActive) {
             for (pointer in activePointers.values) {
                 if (pointer.key.kind == KeyKind.LETTER ||
-                    (pointer.key.kind == KeyKind.SYMBOL && pointer.isSwipingUp)
+                    (pointer.key.kind == KeyKind.COMMA && pointer.isSwipingUp)
                 ) {
                     drawPreviewBadge(canvas, pointer, letterSize * 1.25f)
                 }
@@ -427,13 +427,13 @@ class QwertyKeyboardView(context: Context) : View(context) {
                     drawLangKey(canvas, key, funcSize)
                 }
 
-                key.kind == KeyKind.SYMBOL && lang == InputLang.PINYIN -> {
-                    mainTextPaint.textSize = funcSize
+                key.kind == KeyKind.COMMA && lang == InputLang.PINYIN -> {
+                    mainTextPaint.textSize = letterSize * 0.95f
                     mainTextPaint.color = textPrimaryColor
                     drawDualLabel(
                         canvas = canvas,
                         key = key,
-                        mainLabel = resolveFunctionalLabel(key, active),
+                        mainLabel = ",",
                         subLabel = "`",
                         swipeActive = active?.isSwipingUp == true,
                     )
@@ -534,7 +534,7 @@ class QwertyKeyboardView(context: Context) : View(context) {
         }
 
         val label = when {
-            pointer.key.kind == KeyKind.SYMBOL && pointer.isSwipingUp -> "`"
+            pointer.key.kind == KeyKind.COMMA && pointer.isSwipingUp -> "`"
             pointer.isSwipingUp && pointer.key.swipeUp != null -> pointer.key.swipeUp
             shift != ShiftState.OFF -> pointer.key.primary.uppercase()
             else -> pointer.key.primary
@@ -654,7 +654,7 @@ class QwertyKeyboardView(context: Context) : View(context) {
                             needsRedraw = true
                         }
                     } else if ((pointer.key.kind == KeyKind.LETTER && pointer.key.swipeUp != null) ||
-                        (pointer.key.kind == KeyKind.SYMBOL && lang == InputLang.PINYIN)
+                        (pointer.key.kind == KeyKind.COMMA && lang == InputLang.PINYIN)
                     ) {
                         val dy = y - pointer.downY
                         val dx = x - pointer.downX
@@ -734,14 +734,14 @@ class QwertyKeyboardView(context: Context) : View(context) {
             }
             KeyKind.BACKSPACE -> Unit
             KeyKind.NUMBERS -> cb.onOpenNumber()
-            KeyKind.SYMBOL -> {
+            KeyKind.SYMBOL -> cb.onOpenSymbol()
+            KeyKind.COMMA -> {
                 if (pointer.isSwipingUp && lang == InputLang.PINYIN) {
-                    cb.onSymbolSwipeUp()
+                    cb.onBacktickLookup()
                 } else {
-                    cb.onOpenSymbol()
+                    cb.onMainPunctuation(',')
                 }
             }
-            KeyKind.COMMA -> cb.onMainPunctuation(',')
             KeyKind.PERIOD -> cb.onMainPunctuation('.')
             KeyKind.SPACE -> if (!pointer.isSpaceSliding) cb.onSpace()
             KeyKind.LANG -> cb.onToggleLanguage()

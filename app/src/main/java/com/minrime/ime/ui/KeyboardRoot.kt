@@ -302,8 +302,8 @@ private fun QwertyKeyboardHost(
                 scope.launch { controller.openPanel(ActivePanel.SYMBOL) }
             }
 
-            override fun onSymbolSwipeUp() {
-                scope.launch { controller.onSymbolSwipeUp() }
+            override fun onBacktickLookup() {
+                scope.launch { controller.onBacktickLookup() }
             }
 
             override fun onSpace() {
