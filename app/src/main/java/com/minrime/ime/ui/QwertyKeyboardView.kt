@@ -498,7 +498,7 @@ class QwertyKeyboardView(context: Context) : View(context) {
         subTextPaint.getTextBounds("`", 0, 1, subGlyphBounds)
 
         val commaInkTop = punctBaseline + mainGlyphBounds.top
-        val visualGap = (key.rect.height() * 0.105f).coerceIn(4.5f * density, 6.5f * density)
+        val visualGap = (key.rect.height() * 0.19f).coerceIn(8.5f * density, 12.0f * density)
         val subBaseline = commaInkTop - visualGap - subGlyphBounds.bottom
 
         subTextPaint.color = if (swipeActive) toggleActiveBorderColor else keySubLabelColor
