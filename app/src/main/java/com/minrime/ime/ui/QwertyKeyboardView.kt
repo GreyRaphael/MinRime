@@ -39,6 +39,7 @@ class QwertyKeyboardView(context: Context) : View(context) {
         fun onClearComposing()
         fun onOpenNumber()
         fun onOpenSymbol()
+        fun onSymbolSwipeUp()
         fun onSpace()
         fun onSpaceSlide(steps: Int)
         fun onToggleLanguage()
@@ -329,7 +330,9 @@ class QwertyKeyboardView(context: Context) : View(context) {
 
         if (hasActive) {
             for (pointer in activePointers.values) {
-                if (pointer.key.kind == KeyKind.LETTER) {
+                if (pointer.key.kind == KeyKind.LETTER ||
+                    (pointer.key.kind == KeyKind.SYMBOL && pointer.isSwipingUp)
+                ) {
                     drawPreviewBadge(canvas, pointer, letterSize * 1.25f)
                 }
             }
@@ -503,12 +506,11 @@ class QwertyKeyboardView(context: Context) : View(context) {
             canvas.drawRoundRect(tempRect, 10f * density, 10f * density, bubbleBorderPaint)
         }
 
-        val label = if (pointer.isSwipingUp && pointer.key.swipeUp != null) {
-            pointer.key.swipeUp
-        } else if (shift != ShiftState.OFF) {
-            pointer.key.primary.uppercase()
-        } else {
-            pointer.key.primary
+        val label = when {
+            pointer.key.kind == KeyKind.SYMBOL && pointer.isSwipingUp -> "`"
+            pointer.isSwipingUp && pointer.key.swipeUp != null -> pointer.key.swipeUp
+            shift != ShiftState.OFF -> pointer.key.primary.uppercase()
+            else -> pointer.key.primary
         }
 
         bubbleTextPaint.textSize = textSize
@@ -624,7 +626,9 @@ class QwertyKeyboardView(context: Context) : View(context) {
                             callbacks?.onClearComposing()
                             needsRedraw = true
                         }
-                    } else if (pointer.key.kind == KeyKind.LETTER && pointer.key.swipeUp != null) {
+                    } else if ((pointer.key.kind == KeyKind.LETTER && pointer.key.swipeUp != null) ||
+                        (pointer.key.kind == KeyKind.SYMBOL && lang == InputLang.PINYIN)
+                    ) {
                         val dy = y - pointer.downY
                         val dx = x - pointer.downX
                         val swipingUp = dy <= -swipeUpThresholdPx && abs(dy) > abs(dx) * 1.15f
@@ -703,7 +707,13 @@ class QwertyKeyboardView(context: Context) : View(context) {
             }
             KeyKind.BACKSPACE -> Unit
             KeyKind.NUMBERS -> cb.onOpenNumber()
-            KeyKind.SYMBOL -> cb.onOpenSymbol()
+            KeyKind.SYMBOL -> {
+                if (pointer.isSwipingUp && lang == InputLang.PINYIN) {
+                    cb.onSymbolSwipeUp()
+                } else {
+                    cb.onOpenSymbol()
+                }
+            }
             KeyKind.COMMA -> cb.onMainPunctuation(',')
             KeyKind.PERIOD -> cb.onMainPunctuation('.')
             KeyKind.SPACE -> if (!pointer.isSpaceSliding) cb.onSpace()

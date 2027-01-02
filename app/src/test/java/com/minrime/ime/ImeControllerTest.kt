@@ -721,4 +721,39 @@ class ImeControllerTest {
         assertEquals(150, ctrl.state.value.candidates.size)
         assertFalse(ctrl.state.value.canLoadMoreCandidates)
     }
+
+    @Test
+    fun symbolSwipeUpSendsBacktickToRimeForAuxiliaryAndReverseLookup() = runTest {
+        val rime = FakeRime()
+        val sink = FakeSink()
+        val ctrl = ImeController(rime, sink)
+
+        // Idle -> backtick enters reverse lookup (e.g. wanxiang `huohuohuo).
+        ctrl.onSymbolSwipeUp()
+        assertTrue(ctrl.state.value.composing)
+        assertEquals("`", ctrl.state.value.preedit)
+        assertTrue(sink.committed.isEmpty())
+
+        // Composing pinyin -> backtick appends auxiliary lookup delimiter (e.g. yi`huo).
+        ctrl.onClearComposing()
+        "yi".forEach { ctrl.onPrimaryLetter(it) }
+        ctrl.onSymbolSwipeUp()
+        "huo".forEach { ctrl.onPrimaryLetter(it) }
+        assertEquals("yi`huo", ctrl.state.value.preedit)
+
+        // If Rime rejects backtick (unhandled, not composing), falls back to literal '`'.
+        val rejectingRime = object : RimeBackend {
+            override val isReady: Boolean = true
+            override suspend fun processKey(keycode: Int, mask: Int) = RimeKeyResult(handled = false)
+            override suspend fun selectCandidate(index: Int) = RimeKeyResult(handled = false)
+            override suspend fun deleteCandidate(index: Int) = RimeContext()
+            override suspend fun clearComposition() = RimeContext()
+            override suspend fun setInputMode(useEnglishSchema: Boolean, asciiDirect: Boolean) {}
+            override suspend fun flushUserData() {}
+        }
+        val fallbackSink = FakeSink()
+        val fallbackCtrl = ImeController(rejectingRime, fallbackSink)
+        fallbackCtrl.onSymbolSwipeUp()
+        assertEquals(listOf("`"), fallbackSink.committed)
+    }
 }

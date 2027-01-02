@@ -152,6 +152,25 @@ class ImeController(
         sink.commitText(ch.toString())
     }
 
+    /**
+     * Swiping up on the Symbol ("符") key sends backtick ('`') to librime in Pinyin mode,
+     * unlocking auxiliary code filtering across rime-ice / rime-frost / wanxiang and
+     * radical/stroke reverse lookup in wanxiang without schema-specific code.
+     */
+    suspend fun onSymbolSwipeUp() = actionMutex.withLock {
+        val current = _state.value
+        if (current.lang == InputLang.PINYIN && rime.isReady) {
+            val result = rime.processKey('`'.code)
+            applyRimeResult(result.commitText, result.context)
+            if (!result.handled && result.commitText.isNullOrEmpty() && !result.context.composing) {
+                sink.commitText("`")
+            }
+        } else {
+            dismissPredictionIfActive()
+            sink.commitText("`")
+        }
+    }
+
     suspend fun onSpace() = actionMutex.withLock {
         val current = _state.value
         val englishRime = shouldUseRimeEnglish()
