@@ -78,11 +78,11 @@ class UserDictSyncManagerTest {
             assertEquals(listOf("wanxiang_lite", "rime_ice"), summary.dictNames)
 
             val staging = File(root, "staging")
-            val extracted = UserDictSyncManager.extractSnapshotsToStaging(
+            val extracted = UserDictSyncManager.extractBackupToStaging(
                 ByteArrayInputStream(zipOut.toByteArray()),
                 "minrime-userdict-20270101.zip",
                 staging,
-            )
+            ).snapshots
             assertEquals(2, extracted.size)
             assertEquals(
                 setOf("wanxiang_lite", "rime_ice"),
@@ -114,11 +114,11 @@ class UserDictSyncManagerTest {
             }.toByteArray()
 
             val staging = File(root, "staging")
-            val extracted = UserDictSyncManager.extractSnapshotsToStaging(
+            val extracted = UserDictSyncManager.extractBackupToStaging(
                 ByteArrayInputStream(zipBytes),
                 "desktop-sync.zip",
                 staging,
-            )
+            ).snapshots
             assertEquals(2, extracted.size)
             assertTrue(extracted.all { UserDictSyncManager.extractDbName(it) == "rime_ice" })
         } finally {
@@ -131,16 +131,16 @@ class UserDictSyncManagerTest {
         val root = Files.createTempDirectory("minrime_sync_plain").toFile()
         try {
             val staging = File(root, "staging")
-            val extracted = UserDictSyncManager.extractSnapshotsToStaging(
+            val extracted = UserDictSyncManager.extractBackupToStaging(
                 ByteArrayInputStream(sampleWanxiangSnapshot.toByteArray(Charsets.UTF_8)),
                 "wanxiang_lite.userdb.txt",
                 staging,
-            )
+            ).snapshots
             assertEquals(1, extracted.size)
             assertEquals("wanxiang_lite", UserDictSyncManager.extractDbName(extracted.first()))
 
             assertThrows(IllegalArgumentException::class.java) {
-                UserDictSyncManager.extractSnapshotsToStaging(
+                UserDictSyncManager.extractBackupToStaging(
                     ByteArrayInputStream("hello world not a rime dict".toByteArray(Charsets.UTF_8)),
                     "random.txt",
                     File(root, "bad_staging"),
@@ -164,7 +164,7 @@ class UserDictSyncManagerTest {
             }.toByteArray()
 
             assertThrows(SecurityException::class.java) {
-                UserDictSyncManager.extractSnapshotsToStaging(
+                UserDictSyncManager.extractBackupToStaging(
                     ByteArrayInputStream(badZip),
                     "bad.zip",
                     File(root, "staging"),

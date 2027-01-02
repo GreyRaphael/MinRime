@@ -75,7 +75,7 @@ class ImeController(
     }
 
     suspend fun onFinishInput() = actionMutex.withLock {
-        rime.flushUserData()
+        rime.clearComposition()
         _state.update {
             it.copy(
                 composing = false,

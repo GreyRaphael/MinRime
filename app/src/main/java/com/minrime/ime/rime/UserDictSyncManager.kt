@@ -136,12 +136,6 @@ object UserDictSyncManager {
         }
     }
 
-    fun extractSnapshotsToStaging(
-        inputStream: InputStream,
-        fileName: String,
-        stagingDir: File,
-    ): List<File> = extractBackupToStaging(inputStream, fileName, stagingDir, allowPrefsOnly = false).snapshots
-
     private fun hasZipSignature(input: BufferedInputStream): Boolean {
         input.mark(ZIP_MAGIC.size)
         val header = ByteArray(ZIP_MAGIC.size)

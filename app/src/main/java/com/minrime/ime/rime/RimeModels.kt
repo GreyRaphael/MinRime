@@ -51,5 +51,4 @@ interface RimeBackend {
     suspend fun fetchCandidates(maxCandidates: Int): RimeContext? = null
     suspend fun clearComposition(): RimeContext
     suspend fun setInputMode(useEnglishSchema: Boolean, asciiDirect: Boolean)
-    suspend fun flushUserData()
 }

@@ -103,11 +103,6 @@ class ImeControllerTest {
             this.asciiDirect = asciiDirect
         }
 
-        override suspend fun flushUserData() {
-            buffer.clear()
-            cursorIndex = 0
-        }
-
         private fun currentContext(): RimeContext {
             if (buffer.isEmpty()) return RimeContext()
             val text = buffer.toString()
@@ -309,7 +304,6 @@ class ImeControllerTest {
                 return RimeContext()
             }
             override suspend fun setInputMode(useEnglishSchema: Boolean, asciiDirect: Boolean) {}
-            override suspend fun flushUserData() {}
         }
 
         val sink = FakeSink()
@@ -518,7 +512,6 @@ class ImeControllerTest {
             override suspend fun deleteCandidate(index: Int) = RimeContext()
             override suspend fun clearComposition() = RimeContext()
             override suspend fun setInputMode(useEnglishSchema: Boolean, asciiDirect: Boolean) {}
-            override suspend fun flushUserData() {}
         }
         val sink = FakeSink()
         val ctrl = ImeController(slowRime, sink)
@@ -559,7 +552,6 @@ class ImeControllerTest {
             override suspend fun deleteCandidate(index: Int) = RimeContext()
             override suspend fun clearComposition() = RimeContext()
             override suspend fun setInputMode(useEnglishSchema: Boolean, asciiDirect: Boolean) {}
-            override suspend fun flushUserData() {}
         }
 
         val ctrl = ImeController(pagedRime, FakeSink())
@@ -655,7 +647,6 @@ class ImeControllerTest {
             override suspend fun deleteCandidate(index: Int) = RimeContext()
             override suspend fun clearComposition() = RimeContext()
             override suspend fun setInputMode(useEnglishSchema: Boolean, asciiDirect: Boolean) {}
-            override suspend fun flushUserData() {}
         }
 
         val ctrl = ImeController(bigRime, FakeSink())
@@ -708,7 +699,6 @@ class ImeControllerTest {
             override suspend fun deleteCandidate(index: Int) = RimeContext()
             override suspend fun clearComposition() = RimeContext()
             override suspend fun setInputMode(useEnglishSchema: Boolean, asciiDirect: Boolean) {}
-            override suspend fun flushUserData() {}
         }
 
         val ctrl = ImeController(pagedRime, FakeSink())
@@ -749,7 +739,6 @@ class ImeControllerTest {
             override suspend fun deleteCandidate(index: Int) = RimeContext()
             override suspend fun clearComposition() = RimeContext()
             override suspend fun setInputMode(useEnglishSchema: Boolean, asciiDirect: Boolean) {}
-            override suspend fun flushUserData() {}
         }
         val fallbackSink = FakeSink()
         val fallbackCtrl = ImeController(rejectingRime, fallbackSink)
@@ -833,7 +822,6 @@ class ImeControllerTest {
                 return RimeContext()
             }
             override suspend fun setInputMode(useEnglishSchema: Boolean, asciiDirect: Boolean) {}
-            override suspend fun flushUserData() {}
         }
 
         val sink = FakeSink()

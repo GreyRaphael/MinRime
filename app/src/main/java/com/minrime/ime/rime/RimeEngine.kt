@@ -397,14 +397,6 @@ class RimeEngine(context: Context) : RimeBackend {
         }
     }
 
-    override suspend fun flushUserData() {
-        withContext(dispatcher) {
-            if (isReady) {
-                RimeNative.nativeClearComposition(sessionId)
-            }
-        }
-    }
-
     private fun ensureSchemaPatchAndDefault(
         schemaId: String,
         fuzzy: FuzzyPinyinConfig,
