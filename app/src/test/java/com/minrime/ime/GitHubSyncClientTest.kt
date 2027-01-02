@@ -205,5 +205,18 @@ class GitHubSyncClientTest {
             exportBackup = { Result.success(UserDictSyncSummary(emptyList())) },
         ).exceptionOrNull() as GitHubSyncException
         assertEquals(GitHubSyncErrorKind.FORBIDDEN, err2.kind)
+
+        val conflictTransport = FakeTransport {
+            HttpResponseData(409, """{"message":"Reference update conflict"}""".toByteArray())
+        }
+        val err3 = GitHubSyncClient(transport = conflictTransport).sync(
+            repo = "GreyRaphael/rime-sync",
+            token = "pat_ok",
+            deviceId = "pixel-9-112233",
+            previouslyMergedShas = emptyMap(),
+            importBackup = { _, _ -> Result.success(UserDictSyncSummary(emptyList())) },
+            exportBackup = { Result.success(UserDictSyncSummary(emptyList())) },
+        ).exceptionOrNull() as GitHubSyncException
+        assertEquals(GitHubSyncErrorKind.CONFLICT, err3.kind)
     }
 }

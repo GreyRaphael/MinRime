@@ -1,6 +1,7 @@
 package com.minrime.ime.rime
 
 import java.io.BufferedInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
@@ -177,8 +178,8 @@ object UserDictSyncManager {
 
                 when {
                     baseName.equals(APP_PREFS_ENTRY_NAME, ignoreCase = true) -> {
-                        val bytes = zis.readBytes()
-                        if (bytes.isNotEmpty() && bytes.size <= MAX_PREFS_JSON_BYTES) {
+                        val bytes = readBytesBounded(zis, MAX_PREFS_JSON_BYTES)
+                        if (bytes != null && bytes.isNotEmpty()) {
                             prefsJson = bytes.toString(Charsets.UTF_8)
                         }
                     }
@@ -204,6 +205,20 @@ object UserDictSyncManager {
             snapshots = extracted.sortedBy { it.path },
             appPrefsJson = prefsJson,
         )
+    }
+
+    private fun readBytesBounded(input: InputStream, maxBytes: Int): ByteArray? {
+        val out = ByteArrayOutputStream()
+        val buf = ByteArray(8192)
+        var total = 0
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) break
+            total += n
+            if (total > maxBytes) return null
+            out.write(buf, 0, n)
+        }
+        return out.toByteArray()
     }
 
     private fun extractPlainSnapshot(

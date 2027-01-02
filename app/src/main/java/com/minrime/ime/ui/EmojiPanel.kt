@@ -17,10 +17,12 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,6 +60,11 @@ fun EmojiPanel(
     var selectedCategoryId by remember { mutableStateOf("frequent") }
     val activeCategory = allCategories.firstOrNull { it.id == selectedCategoryId } ?: allCategories.first()
     val emojis = activeCategory.emojis
+    val gridState = rememberLazyGridState()
+
+    LaunchedEffect(selectedCategoryId) {
+        gridState.scrollToItem(0)
+    }
 
     Column(
         modifier = Modifier
@@ -67,6 +74,7 @@ fun EmojiPanel(
             .padding(horizontal = 6.dp, vertical = 5.dp),
     ) {
         LazyVerticalGrid(
+            state = gridState,
             columns = GridCells.Fixed(7),
             modifier = Modifier
                 .fillMaxWidth()

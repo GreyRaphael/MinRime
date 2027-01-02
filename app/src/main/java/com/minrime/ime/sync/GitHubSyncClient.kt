@@ -243,8 +243,17 @@ class GitHubSyncClient(
         val resp = executeRequest("GET", url, jsonHeaders(token))
         return when (resp.statusCode) {
             200 -> json.decodeFromString(GitTreeResponse.serializer(), resp.body.toString(Charsets.UTF_8))
-            // 409 ("Git Repository is empty.") or 404 on HEAD occurs for newly created empty repos.
-            409 -> GitTreeResponse()
+            // 409 ("Git Repository is empty.") occurs for newly created empty repos; reject non-empty 409 conflicts.
+            409 -> {
+                val msg = runCatching {
+                    json.decodeFromString(GitHubErrorResponse.serializer(), resp.body.toString(Charsets.UTF_8)).message
+                }.getOrDefault("")
+                if (msg.contains("empty", ignoreCase = true)) {
+                    GitTreeResponse()
+                } else {
+                    throw mapHttpError(resp)
+                }
+            }
             404 -> {
                 // Distinguish nonexistent repo/no permission vs empty repo without HEAD.
                 val repoResp = executeRequest("GET", "$apiBaseUrl/repos/$repo", jsonHeaders(token))

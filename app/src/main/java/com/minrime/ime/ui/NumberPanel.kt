@@ -2,6 +2,7 @@ package com.minrime.ime.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -37,7 +38,6 @@ fun NumberPanel(
     onBack: () -> Unit,
 ) {
     val gap = 5.dp
-    val sideItemHeight = ((heightDp - 12 - 15) / 4).coerceAtLeast(44).dp
 
     Row(
         modifier = Modifier
@@ -47,23 +47,28 @@ fun NumberPanel(
             .padding(6.dp),
         horizontalArrangement = Arrangement.spacedBy(gap),
     ) {
-        // Left scrollable numeric symbol column
-        LazyColumn(
+        // Left scrollable numeric symbol column aligned to the 4 center digit rows
+        BoxWithConstraints(
             modifier = Modifier
                 .weight(0.95f)
                 .fillMaxHeight(),
-            verticalArrangement = Arrangement.spacedBy(gap),
         ) {
-            items(SymbolEmojiData.NUMBER_SIDE_SYMBOLS) { sym ->
-                PanelKeyButton(
-                    text = sym,
-                    containerColor = MinRimeColors.KeyFuncSurface,
-                    fontSize = 17.sp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(sideItemHeight),
-                    onClick = { onCommit(sym) },
-                )
+            val sideItemHeight = ((maxHeight - gap * 3) / 4f).coerceAtLeast(36.dp)
+            LazyColumn(
+                modifier = Modifier.fillMaxHeight(),
+                verticalArrangement = Arrangement.spacedBy(gap),
+            ) {
+                items(SymbolEmojiData.NUMBER_SIDE_SYMBOLS) { sym ->
+                    PanelKeyButton(
+                        text = sym,
+                        containerColor = MinRimeColors.KeyFuncSurface,
+                        fontSize = 17.sp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(sideItemHeight),
+                        onClick = { onCommit(sym) },
+                    )
+                }
             }
         }
 
