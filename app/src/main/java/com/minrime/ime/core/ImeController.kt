@@ -182,9 +182,10 @@ class ImeController(
     }
 
     /**
-     * Swiping up on the comma (",") key sends backtick ('`') to librime in Pinyin mode,
-     * unlocking auxiliary code filtering across rime-ice / rime-frost / wanxiang and
-     * radical/stroke reverse lookup in wanxiang without schema-specific code.
+     * Swiping up on the comma (",") key sends backtick ('`'):
+     * - In Pinyin mode: feeds librime for universal auxiliary code filtering / reverse lookup
+     *   (falling back to literal '`' if Rime does not consume it).
+     * - In English mode: commits any active English composition and outputs literal '`'.
      */
     suspend fun onBacktickLookup() = actionMutex.withLock {
         val current = _state.value
@@ -195,7 +196,7 @@ class ImeController(
                 sink.commitText("`")
             }
         } else {
-            dismissPredictionIfActive()
+            commitComposingBeforeDirectText()
             sink.commitText("`")
         }
     }

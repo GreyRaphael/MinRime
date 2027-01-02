@@ -744,6 +744,13 @@ class ImeControllerTest {
         val fallbackCtrl = ImeController(rejectingRime, fallbackSink)
         fallbackCtrl.onBacktickLookup()
         assertEquals(listOf("`"), fallbackSink.committed)
+
+        // In English mode, swipe-up comma directly outputs literal '`' (after committing any composing word).
+        ctrl.onClearComposing()
+        ctrl.onToggleLanguage()
+        assertEquals(InputLang.ENGLISH, ctrl.state.value.lang)
+        ctrl.onBacktickLookup()
+        assertEquals(listOf("`"), sink.committed)
     }
 
     @Test

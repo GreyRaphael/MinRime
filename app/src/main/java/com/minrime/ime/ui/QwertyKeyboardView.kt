@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color as AndroidColor
 import android.graphics.Paint
+import android.graphics.Rect as AndroidRect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
@@ -258,6 +259,8 @@ class QwertyKeyboardView(context: Context) : View(context) {
     }
 
     private val tempRect = RectF()
+    private val mainGlyphBounds = AndroidRect()
+    private val subGlyphBounds = AndroidRect()
 
     fun updateState(
         lang: InputLang,
@@ -427,14 +430,12 @@ class QwertyKeyboardView(context: Context) : View(context) {
                     drawLangKey(canvas, key, funcSize)
                 }
 
-                key.kind == KeyKind.COMMA && lang == InputLang.PINYIN -> {
+                key.kind == KeyKind.COMMA -> {
                     mainTextPaint.textSize = letterSize * 0.95f
                     mainTextPaint.color = textPrimaryColor
-                    drawDualLabel(
+                    drawCommaWithBacktick(
                         canvas = canvas,
                         key = key,
-                        mainLabel = ",",
-                        subLabel = "`",
                         swipeActive = active?.isSwipingUp == true,
                     )
                 }
@@ -478,6 +479,31 @@ class QwertyKeyboardView(context: Context) : View(context) {
         subTextPaint.color = if (swipeActive) toggleActiveBorderColor else keySubLabelColor
         canvas.drawText(subLabel, cx, subBaseline, subTextPaint)
         canvas.drawText(mainLabel, cx, mainBaseline, mainTextPaint)
+    }
+
+    /**
+     * Aligns ',' strictly on the same horizontal baseline as '.', while placing '`' tightly above
+     * the actual ink bounds of ',' so visual spacing matches the 26-key dual-label keys across
+     * all system fonts (Roboto / MiSans).
+     */
+    private fun drawCommaWithBacktick(
+        canvas: Canvas,
+        key: KeySpec,
+        swipeActive: Boolean,
+    ) {
+        val cx = key.rect.centerX()
+        val punctBaseline = key.rect.centerY() - (mainTextPaint.ascent() + mainTextPaint.descent()) / 2f
+
+        mainTextPaint.getTextBounds(",", 0, 1, mainGlyphBounds)
+        subTextPaint.getTextBounds("`", 0, 1, subGlyphBounds)
+
+        val commaInkTop = punctBaseline + mainGlyphBounds.top
+        val visualGap = (key.rect.height() * 0.105f).coerceIn(4.5f * density, 6.5f * density)
+        val subBaseline = commaInkTop - visualGap - subGlyphBounds.bottom
+
+        subTextPaint.color = if (swipeActive) toggleActiveBorderColor else keySubLabelColor
+        canvas.drawText("`", cx, subBaseline, subTextPaint)
+        canvas.drawText(",", cx, punctBaseline, mainTextPaint)
     }
 
     private fun drawCenteredIcon(
@@ -654,7 +680,7 @@ class QwertyKeyboardView(context: Context) : View(context) {
                             needsRedraw = true
                         }
                     } else if ((pointer.key.kind == KeyKind.LETTER && pointer.key.swipeUp != null) ||
-                        (pointer.key.kind == KeyKind.COMMA && lang == InputLang.PINYIN)
+                        pointer.key.kind == KeyKind.COMMA
                     ) {
                         val dy = y - pointer.downY
                         val dx = x - pointer.downX
@@ -736,7 +762,7 @@ class QwertyKeyboardView(context: Context) : View(context) {
             KeyKind.NUMBERS -> cb.onOpenNumber()
             KeyKind.SYMBOL -> cb.onOpenSymbol()
             KeyKind.COMMA -> {
-                if (pointer.isSwipingUp && lang == InputLang.PINYIN) {
+                if (pointer.isSwipingUp) {
                     cb.onBacktickLookup()
                 } else {
                     cb.onMainPunctuation(',')
