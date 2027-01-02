@@ -2,6 +2,7 @@ package com.minrime.ime.data
 
 import android.content.Context
 import com.minrime.ime.rime.RimeEngine
+import com.minrime.ime.sync.GitHubSyncClient
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -18,4 +19,5 @@ class AppContainer(context: Context) {
     val phrases = PhraseRepository(File(appContext.filesDir, "phrases.json"), storageExecutor)
     val clipboard = ClipboardRepository(File(appContext.filesDir, "clipboard_history.json"), storageExecutor)
     val rimeEngine = RimeEngine(appContext)
+    val gitHubSync = GitHubSyncClient()
 }

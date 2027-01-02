@@ -14,6 +14,8 @@ import com.minrime.ime.rime.FuzzyRule
 import com.minrime.ime.rime.RimeFeatureOptions
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 private val Context.minRimeDataStore by preferencesDataStore(name = "minrime_prefs")
 
@@ -25,6 +27,17 @@ enum class PreeditPosition(val prefValue: String) {
         fun fromPref(value: String?): PreeditPosition =
             entries.firstOrNull { it.prefValue == value } ?: TOP_BAR
     }
+}
+
+data class GitHubSyncConfig(
+    val repo: String = "",
+    val encryptedToken: String = "",
+    val deviceId: String = "",
+    val lastSyncEpochMs: Long = 0L,
+    val mergedShas: Map<String, String> = emptyMap(),
+) {
+    val isConfigured: Boolean
+        get() = repo.isNotBlank() && encryptedToken.isNotBlank()
 }
 
 data class MinRimeSettings(
@@ -40,6 +53,7 @@ data class MinRimeSettings(
     val preeditPosition: PreeditPosition = PreeditPosition.TOP_BAR,
     val frequentEmojis: List<String> = SymbolEmojiData.DEFAULT_FREQUENT_EMOJIS,
     val frequentSymbols: List<String> = SymbolEmojiData.DEFAULT_COMMON_SYMBOLS,
+    val gitHubSync: GitHubSyncConfig = GitHubSyncConfig(),
 ) {
     val rimeFeatures: RimeFeatureOptions
         get() = RimeFeatureOptions(
@@ -59,10 +73,14 @@ data class MinRimeSettings(
 class PrefsRepository(context: Context) {
 
     private val dataStore = context.applicationContext.minRimeDataStore
+    private val json = Json { ignoreUnknownKeys = true }
 
     val settingsFlow: Flow<MinRimeSettings> = dataStore.data.map { prefs ->
         val emojiEntries = UsageRanking.decode(prefs[KEY_EMOJI_USAGE])
         val symbolEntries = UsageRanking.decode(prefs[KEY_SYMBOL_USAGE])
+        val mergedShas = prefs[KEY_GH_MERGED_SHAS]?.let { raw ->
+            runCatching { json.decodeFromString<Map<String, String>>(raw) }.getOrNull()
+        }.orEmpty()
         MinRimeSettings(
             keyboardHeightDp = (prefs[KEY_HEIGHT] ?: MinRimeSettings.DEFAULT_KEYBOARD_HEIGHT_DP)
                 .coerceIn(MinRimeSettings.MIN_KEYBOARD_HEIGHT_DP, MinRimeSettings.MAX_KEYBOARD_HEIGHT_DP),
@@ -87,6 +105,13 @@ class PrefsRepository(context: Context) {
                 entries = symbolEntries,
                 defaults = SymbolEmojiData.DEFAULT_COMMON_SYMBOLS,
                 maxResult = MAX_FREQUENT_SYMBOLS,
+            ),
+            gitHubSync = GitHubSyncConfig(
+                repo = prefs[KEY_GH_REPO] ?: "",
+                encryptedToken = prefs[KEY_GH_TOKEN_ENC] ?: "",
+                deviceId = prefs[KEY_GH_DEVICE_ID] ?: "",
+                lastSyncEpochMs = prefs[KEY_GH_LAST_SYNC_MS] ?: 0L,
+                mergedShas = mergedShas,
             ),
         )
     }
@@ -160,6 +185,53 @@ class PrefsRepository(context: Context) {
         }
     }
 
+    suspend fun setGitHubSyncDeviceId(deviceId: String) {
+        if (deviceId.isBlank()) return
+        dataStore.edit { prefs ->
+            if (prefs[KEY_GH_DEVICE_ID].isNullOrBlank()) {
+                prefs[KEY_GH_DEVICE_ID] = deviceId
+            }
+        }
+    }
+
+    suspend fun saveGitHubSyncConfig(
+        repo: String,
+        encryptedToken: String,
+        deviceId: String,
+    ) {
+        dataStore.edit { prefs ->
+            val repoChanged = prefs[KEY_GH_REPO] != repo
+            prefs[KEY_GH_REPO] = repo
+            prefs[KEY_GH_TOKEN_ENC] = encryptedToken
+            if (deviceId.isNotBlank()) {
+                prefs[KEY_GH_DEVICE_ID] = deviceId
+            }
+            if (repoChanged) {
+                prefs.remove(KEY_GH_MERGED_SHAS)
+                prefs.remove(KEY_GH_LAST_SYNC_MS)
+            }
+        }
+    }
+
+    suspend fun recordGitHubSyncSuccess(
+        syncedAtEpochMs: Long,
+        mergedShas: Map<String, String>,
+    ) {
+        dataStore.edit { prefs ->
+            prefs[KEY_GH_LAST_SYNC_MS] = syncedAtEpochMs
+            prefs[KEY_GH_MERGED_SHAS] = json.encodeToString(mergedShas)
+        }
+    }
+
+    suspend fun clearGitHubSyncConfig() {
+        dataStore.edit { prefs ->
+            prefs.remove(KEY_GH_REPO)
+            prefs.remove(KEY_GH_TOKEN_ENC)
+            prefs.remove(KEY_GH_LAST_SYNC_MS)
+            prefs.remove(KEY_GH_MERGED_SHAS)
+        }
+    }
+
     companion object {
         private const val MAX_FREQUENT_EMOJIS = 28
         private const val MAX_FREQUENT_SYMBOLS = 32
@@ -176,5 +248,10 @@ class PrefsRepository(context: Context) {
         private val KEY_PREEDIT_POSITION: Preferences.Key<String> = stringPreferencesKey("preedit_position")
         private val KEY_EMOJI_USAGE: Preferences.Key<String> = stringPreferencesKey("emoji_usage_json")
         private val KEY_SYMBOL_USAGE: Preferences.Key<String> = stringPreferencesKey("symbol_usage_json")
+        private val KEY_GH_REPO: Preferences.Key<String> = stringPreferencesKey("gh_sync_repo")
+        private val KEY_GH_TOKEN_ENC: Preferences.Key<String> = stringPreferencesKey("gh_sync_token_enc")
+        private val KEY_GH_DEVICE_ID: Preferences.Key<String> = stringPreferencesKey("gh_sync_device_id")
+        private val KEY_GH_LAST_SYNC_MS: Preferences.Key<Long> = androidx.datastore.preferences.core.longPreferencesKey("gh_sync_last_ms")
+        private val KEY_GH_MERGED_SHAS: Preferences.Key<String> = stringPreferencesKey("gh_sync_merged_shas_json")
     }
 }

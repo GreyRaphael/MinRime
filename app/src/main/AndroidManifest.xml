@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Zero dangerous permissions: no VIBRATE, INTERNET, RECORD_AUDIO, or storage permissions. -->
+    <!-- Only INTERNET (for optional user-configured GitHub Private Repo sync).
+         Zero dangerous permissions: no VIBRATE, RECORD_AUDIO, or storage permissions. -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <application
         android:name=".MinRimeApplication"
