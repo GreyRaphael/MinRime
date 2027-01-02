@@ -42,7 +42,7 @@ object UserDictSyncManager {
 
     /**
      * Locates exported `*.userdb.txt` snapshots produced by `RimeSyncUserData()`.
-     * Prefers `<userDir>/sync/<installation_id>/`; falls back to newest snapshots across `<userDir>/sync/*/`.
+     * Prefers `<userDir>/sync/<installation_id>/`; falls back to newest snapshots across sync subdirs.
      */
     fun findSyncedUserDictFiles(userDir: File): List<File> {
         val syncRoot = File(userDir, "sync")
