@@ -1,5 +1,7 @@
 #include <jni.h>
 #include <rime_api.h>
+#include <rime/lever/user_dict_manager.h>
+#include <rime/service.h>
 
 #include <android/log.h>
 #include <cstdint>
@@ -64,7 +66,7 @@ RimeTraits buildTraits() {
     traits.user_data_dir = g_user_dir.c_str();
     traits.distribution_name = "MinRime";
     traits.distribution_code_name = "MinRime";
-    traits.distribution_version = "0.1.1";
+    traits.distribution_version = "0.2.4";
     traits.app_name = g_app_name.c_str();
     traits.min_log_level = 2;  // WARNING and above
     return traits;
@@ -140,7 +142,26 @@ JNIEXPORT jboolean JNICALL
 Java_com_minrime_ime_rime_RimeNative_nativeSyncUserData(JNIEnv* /* env */, jobject /* thiz */) {
     RimeApi* api = rime_get_api();
     if (!api || !g_initialized) return JNI_FALSE;
-    return api->sync_user_data() ? JNI_TRUE : JNI_FALSE;
+    Bool started = api->sync_user_data();
+    if (started) {
+        api->join_maintenance_thread();
+    }
+    return started ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_minrime_ime_rime_RimeNative_nativeRestoreUserDict(
+    JNIEnv* env,
+    jobject /* thiz */,
+    jstring snapshotPath) {
+    RimeApi* api = rime_get_api();
+    if (!api || !g_initialized || !snapshotPath) return JNI_FALSE;
+    std::string pathStr = jstringToUtf8(env, snapshotPath);
+    if (pathStr.empty()) return JNI_FALSE;
+    api->cleanup_all_sessions();
+    api->join_maintenance_thread();
+    rime::UserDictManager mgr(&rime::Service::instance().deployer());
+    return mgr.Restore(rime::path(pathStr)) ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT jlong JNICALL

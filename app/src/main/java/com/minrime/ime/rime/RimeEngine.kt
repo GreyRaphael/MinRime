@@ -9,6 +9,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.InputStream
+import java.io.OutputStream
 import java.util.concurrent.Executors
 
 /**
@@ -237,6 +238,85 @@ class RimeEngine(context: Context) : RimeBackend {
             _status.value = RimeEngineStatus.Deploying
             destroyCurrentSession()
             redeployOrStartup(targetSchema)
+        }
+    }
+
+    /**
+     * Triggers native librime user dictionary sync (`RimeSyncUserData`) and packages all
+     * generated `*.userdb.txt` snapshots into a standard ZIP archive for cross-device backup.
+     */
+    suspend fun exportUserDictZip(outputStream: OutputStream): Result<UserDictSyncSummary> =
+        withContext(dispatcher) {
+            if (!RimeNative.isLibraryLoaded || !started) {
+                return@withContext Result.failure(IllegalStateException("Rime engine not ready"))
+            }
+            val targetSchema = primarySchemaId.ifBlank {
+                DictImporter.detectPrimaryFullPinyinSchema(userDir).orEmpty()
+            }
+            if (targetSchema.isBlank()) {
+                return@withContext Result.failure(IllegalStateException("No active dictionary schema"))
+            }
+            runCatching {
+                destroyCurrentSession()
+                if (!RimeNative.nativeSyncUserData()) {
+                    throw IllegalStateException("Rime sync_user_data failed")
+                }
+                val snapshots = UserDictSyncManager.findSyncedUserDictFiles(userDir)
+                UserDictSyncManager.writeUserDictZip(snapshots, outputStream)
+            }.also {
+                recreateSessionAndSelect(targetSchema, runPostDeployCleanup = false)
+            }
+        }
+
+    /**
+     * Losslessly merges one or more Rime `*.userdb.txt` snapshots (from a MinRime backup ZIP,
+     * desktop Rime sync ZIP, or standalone `.userdb.txt` file) into local LevelDB user dicts
+     * using librime's native `UserDictManager::Restore` + `RimeSyncUserData`.
+     */
+    suspend fun importUserDictBackup(
+        inputStream: InputStream,
+        fileName: String,
+    ): Result<UserDictSyncSummary> = withContext(dispatcher) {
+        if (!RimeNative.isLibraryLoaded || !started) {
+            return@withContext Result.failure(IllegalStateException("Rime engine not ready"))
+        }
+        val targetSchema = primarySchemaId.ifBlank {
+            DictImporter.detectPrimaryFullPinyinSchema(userDir).orEmpty()
+        }
+        if (targetSchema.isBlank()) {
+            return@withContext Result.failure(IllegalStateException("No active dictionary schema"))
+        }
+
+        val staging = File(userDir.parentFile, "userdict_import_${System.currentTimeMillis()}")
+        var touchedSession = false
+        try {
+            val snapshots = UserDictSyncManager.extractSnapshotsToStaging(inputStream, fileName, staging)
+            destroyCurrentSession()
+            touchedSession = true
+
+            // Ensure installation.yaml & deployer user_id exist before creating/merging any fresh userdb.
+            if (!File(userDir, "installation.yaml").isFile) {
+                RimeNative.nativeSyncUserData()
+            }
+
+            val mergedNames = LinkedHashSet<String>()
+            for (snapshot in snapshots) {
+                if (RimeNative.nativeRestoreUserDict(snapshot.absolutePath)) {
+                    mergedNames += UserDictSyncManager.extractDbName(snapshot)
+                }
+            }
+            require(mergedNames.isNotEmpty()) { "Failed to merge user dictionary snapshots" }
+
+            // Refresh local sync/<installation_id>/*.userdb.txt snapshots with merged entries.
+            RimeNative.nativeSyncUserData()
+            Result.success(UserDictSyncSummary(dictNames = mergedNames.toList()))
+        } catch (t: Throwable) {
+            Result.failure(t)
+        } finally {
+            staging.deleteRecursively()
+            if (touchedSession) {
+                recreateSessionAndSelect(targetSchema, runPostDeployCleanup = false)
+            }
         }
     }
 

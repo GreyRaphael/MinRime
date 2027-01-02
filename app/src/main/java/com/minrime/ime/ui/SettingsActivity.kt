@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.graphics.Color as AndroidColor
 import android.net.Uri
 import android.os.Bundle
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
@@ -84,6 +85,7 @@ import com.minrime.ime.data.PreeditPosition
 import com.minrime.ime.rime.ContextPredictMode
 import com.minrime.ime.rime.FuzzyRule
 import com.minrime.ime.rime.RimeEngineStatus
+import com.minrime.ime.rime.UserDictSyncManager
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -152,6 +154,7 @@ private fun SettingsScreen(
     var testText by remember { mutableStateOf("") }
     var newQuickPhrase by remember { mutableStateOf("") }
     var hideLauncherIcon by remember { mutableStateOf(isLauncherIconHidden(context)) }
+    var syncInProgress by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         val prefs = container.prefs.settingsFlow.first()
@@ -196,6 +199,81 @@ private fun SettingsScreen(
                             )
                         }
                 }
+            }
+        }
+    }
+
+    val exportUserDictLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/zip"),
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            syncInProgress = true
+            try {
+                val stream = context.contentResolver.openOutputStream(uri)
+                if (stream == null) {
+                    snackbarHostState.showSnackbar(
+                        context.getString(R.string.msg_userdict_export_failed, "Cannot open file"),
+                    )
+                    return@launch
+                }
+                val exportResult = stream.use { out ->
+                    container.rimeEngine.exportUserDictZip(out)
+                }
+                exportResult
+                    .onSuccess { summary ->
+                        snackbarHostState.showSnackbar(
+                            context.getString(R.string.msg_userdict_export_success, summary.count),
+                        )
+                    }
+                    .onFailure { err ->
+                        runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
+                        snackbarHostState.showSnackbar(
+                            context.getString(
+                                R.string.msg_userdict_export_failed,
+                                err.message ?: "error",
+                            ),
+                        )
+                    }
+            } finally {
+                syncInProgress = false
+            }
+        }
+    }
+
+    val importUserDictLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            syncInProgress = true
+            try {
+                val fileName = queryDisplayName(context, uri) ?: "userdict.zip"
+                val stream = context.contentResolver.openInputStream(uri)
+                if (stream == null) {
+                    snackbarHostState.showSnackbar(
+                        context.getString(R.string.msg_userdict_import_failed, "Cannot open file"),
+                    )
+                    return@launch
+                }
+                stream.use { input ->
+                    container.rimeEngine.importUserDictBackup(input, fileName)
+                        .onSuccess { summary ->
+                            snackbarHostState.showSnackbar(
+                                context.getString(R.string.msg_userdict_import_success, summary.count),
+                            )
+                        }
+                        .onFailure { err ->
+                            snackbarHostState.showSnackbar(
+                                context.getString(
+                                    R.string.msg_userdict_import_failed,
+                                    err.message ?: "error",
+                                ),
+                            )
+                        }
+                }
+            } finally {
+                syncInProgress = false
             }
         }
     }
@@ -317,7 +395,7 @@ private fun SettingsScreen(
                                     arrayOf("application/zip", "application/octet-stream", "*/*"),
                                 )
                             },
-                            enabled = rimeStatus !is RimeEngineStatus.Deploying,
+                            enabled = rimeStatus !is RimeEngineStatus.Deploying && !syncInProgress,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MinRimeColors.KeyAccentSurface,
                                 contentColor = MinRimeColors.TextPrimary,
@@ -333,10 +411,58 @@ private fun SettingsScreen(
                                     snackbarHostState.showSnackbar(context.getString(R.string.msg_deploy_done))
                                 }
                             },
-                            enabled = rimeStatus !is RimeEngineStatus.Deploying,
+                            enabled = rimeStatus !is RimeEngineStatus.Deploying && !syncInProgress,
                             modifier = Modifier.weight(0.9f),
                         ) {
                             Text(stringResource(R.string.settings_redeploy), fontSize = 12.5.sp, maxLines = 1)
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    HorizontalDivider(color = MinRimeColors.Divider)
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = stringResource(R.string.settings_userdict_sync_title),
+                        color = MinRimeColors.TextPrimary,
+                        fontSize = 14.sp,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(R.string.settings_userdict_sync_desc),
+                        color = MinRimeColors.TextSecondary,
+                        fontSize = 12.sp,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                exportUserDictLauncher.launch(UserDictSyncManager.defaultBackupFileName())
+                            },
+                            enabled = rimeStatus is RimeEngineStatus.Ready && !syncInProgress,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(
+                                stringResource(R.string.settings_userdict_export),
+                                fontSize = 12.5.sp,
+                                maxLines = 1,
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                importUserDictLauncher.launch(
+                                    arrayOf("application/zip", "text/plain", "application/octet-stream", "*/*"),
+                                )
+                            },
+                            enabled = rimeStatus is RimeEngineStatus.Ready && !syncInProgress,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(
+                                stringResource(R.string.settings_userdict_import),
+                                fontSize = 12.5.sp,
+                                maxLines = 1,
+                            )
                         }
                     }
                 }

@@ -19,6 +19,8 @@ object RimeNative {
 
     external fun nativeStartup(sharedDir: String, userDir: String, appName: String): Boolean
     external fun nativeDeploy(): Boolean
+    external fun nativeSyncUserData(): Boolean
+    external fun nativeRestoreUserDict(snapshotPath: String): Boolean
     external fun nativeCreateSession(): Long
     external fun nativeDestroySession(sessionId: Long)
     external fun nativeProcessKey(sessionId: Long, keycode: Int, mask: Int): Boolean

@@ -85,6 +85,10 @@
     <string name="settings_dict_status_ready">当前方案：%1$s</string>
     <string name="settings_dict_importing">正在导入并部署词库…</string>
     <string name="settings_redeploy">重新部署 Rime</string>
+    <string name="settings_userdict_sync_title">用户词库同步与备份</string>
+    <string name="settings_userdict_sync_desc">使用 Rime 原生同步导出个人词频为 .zip，或无损合并 .zip / .userdb.txt（兼容电脑端 Rime）</string>
+    <string name="settings_userdict_export">导出词库</string>
+    <string name="settings_userdict_import">导入合并</string>
     <string name="settings_section_keyboard">键盘设置</string>
     <string name="settings_keyboard_height">键盘高度（%1$ddp）</string>
     <string name="settings_section_features">输入增强</string>
@@ -123,5 +127,9 @@
     <string name="msg_import_success">导入并部署成功：%1$s</string>
     <string name="msg_import_failed">导入失败：%1$s</string>
     <string name="msg_deploy_done">Rime 重新部署完成</string>
+    <string name="msg_userdict_export_success">已导出 %1$d 个用户词库</string>
+    <string name="msg_userdict_export_failed">导出失败：%1$s</string>
+    <string name="msg_userdict_import_success">已无损合并 %1$d 个用户词库</string>
+    <string name="msg_userdict_import_failed">合并失败：%1$s</string>
     <string name="msg_native_unavailable">尚未打包 librime 原生库</string>
 </resources>
