@@ -171,18 +171,16 @@ private fun SettingsScreen(
     var showGitHubDialog by remember { mutableStateOf(false) }
     val anySyncBusy = syncInProgress || gitHubSyncInProgress
 
-    val effectiveDeviceId = remember(settings.gitHubSync.deviceId) {
-        settings.gitHubSync.deviceId.ifBlank {
+    val effectiveDeviceId = remember(settings.gitHubSync.isConfigured, settings.gitHubSync.deviceId) {
+        if (settings.gitHubSync.isConfigured && settings.gitHubSync.deviceId.isNotBlank()) {
+            settings.gitHubSync.deviceId
+        } else {
             DeviceSyncId.generateForDevice(context, container.rimeEngine.userDir)
         }
     }
 
     LaunchedEffect(Unit) {
         val prefs = container.prefs.settingsFlow.first()
-        if (prefs.gitHubSync.deviceId.isBlank()) {
-            val generated = DeviceSyncId.generateForDevice(context, container.rimeEngine.userDir)
-            container.prefs.setGitHubSyncDeviceId(generated)
-        }
         if (container.rimeEngine.status.value is RimeEngineStatus.Uninitialized) {
             container.rimeEngine.initialize(prefs.activeSchemaId, prefs.fuzzyPinyin, prefs.rimeFeatures)
         }
@@ -873,7 +871,7 @@ private fun SettingsScreen(
             initialConfig = settings.gitHubSync,
             deviceId = effectiveDeviceId,
             onDismiss = { showGitHubDialog = false },
-            onSave = { normalizedRepo, plainTokenOrNull ->
+            onSave = { normalizedRepo, plainTokenOrNull, customDeviceId ->
                 scope.launch {
                     val encrypted = if (plainTokenOrNull != null) {
                         runCatching { TokenCipher.encrypt(plainTokenOrNull) }.getOrNull()
@@ -889,7 +887,7 @@ private fun SettingsScreen(
                     container.prefs.saveGitHubSyncConfig(
                         repo = normalizedRepo,
                         encryptedToken = encrypted,
-                        deviceId = effectiveDeviceId,
+                        deviceId = customDeviceId,
                     )
                     showGitHubDialog = false
                     snackbarHostState.showSnackbar(context.getString(R.string.msg_gh_sync_saved))
@@ -1160,12 +1158,13 @@ private fun GitHubSyncConfigDialog(
     initialConfig: GitHubSyncConfig,
     deviceId: String,
     onDismiss: () -> Unit,
-    onSave: (normalizedRepo: String, plainTokenOrNull: String?) -> Unit,
+    onSave: (normalizedRepo: String, plainTokenOrNull: String?, deviceId: String) -> Unit,
     onClear: () -> Unit,
 ) {
     val context = LocalContext.current
     var repoText by remember(initialConfig.repo) { mutableStateOf(initialConfig.repo) }
     var tokenText by remember { mutableStateOf("") }
+    var deviceText by remember(deviceId) { mutableStateOf(deviceId) }
     var errorText by remember { mutableStateOf<String?>(null) }
     val hasSavedToken = initialConfig.encryptedToken.isNotBlank()
 
@@ -1223,10 +1222,16 @@ private fun GitHubSyncConfigDialog(
                     colors = darkTextFieldColors(),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Text(
-                    text = stringResource(R.string.settings_gh_dialog_device_dir, deviceId),
-                    color = MinRimeColors.TextSecondary,
-                    fontSize = 12.sp,
+                OutlinedTextField(
+                    value = deviceText,
+                    onValueChange = {
+                        deviceText = it
+                        errorText = null
+                    },
+                    label = { Text(stringResource(R.string.settings_gh_dialog_device_label), fontSize = 12.sp) },
+                    singleLine = true,
+                    colors = darkTextFieldColors(),
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 if (errorText != null) {
                     Text(
@@ -1272,7 +1277,12 @@ private fun GitHubSyncConfigDialog(
                             errorText = context.getString(R.string.msg_gh_sync_token_required)
                             return@Button
                         }
-                        onSave(normalized, trimmedToken.ifEmpty { null })
+                        val normalizedDevice = DeviceSyncId.normalizeCustomDirName(deviceText)
+                        if (normalizedDevice == null) {
+                            errorText = context.getString(R.string.msg_gh_sync_invalid_device)
+                            return@Button
+                        }
+                        onSave(normalized, trimmedToken.ifEmpty { null }, normalizedDevice)
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MinRimeColors.KeyAccentSurface,

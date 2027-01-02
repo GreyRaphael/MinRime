@@ -104,7 +104,7 @@
     <string name="settings_gh_dialog_token_hint">github_pat_…</string>
     <string name="settings_gh_dialog_token_keep">Saved (leave blank to keep)</string>
     <string name="settings_gh_dialog_token_scope">Only Contents (Read &amp; Write) permission needed for this repo</string>
-    <string name="settings_gh_dialog_device_dir">Device sync folder: %1$s</string>
+    <string name="settings_gh_dialog_device_label">Device Sync Folder</string>
     <string name="settings_gh_dialog_clear">Clear</string>
     <string name="settings_section_keyboard">Keyboard</string>
     <string name="settings_keyboard_height">Keyboard Height (%1$ddp)</string>
@@ -152,6 +152,7 @@
     <string name="msg_gh_sync_saved">GitHub sync configuration saved</string>
     <string name="msg_gh_sync_cleared">GitHub sync configuration cleared</string>
     <string name="msg_gh_sync_invalid_repo">Enter repository as owner/repo</string>
+    <string name="msg_gh_sync_invalid_device">Use letters, digits, "-", "_" or "." for folder name</string>
     <string name="msg_gh_sync_token_required">Enter a GitHub Fine-grained Token</string>
     <string name="msg_gh_sync_token_reenter">Stored token unavailable; please enter it again</string>
     <string name="msg_gh_sync_success_merged">Synced: merged %1$d remote snapshot(s) and uploaded</string>

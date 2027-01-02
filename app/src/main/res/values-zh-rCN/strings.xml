@@ -104,7 +104,7 @@
     <string name="settings_gh_dialog_token_hint">github_pat_…</string>
     <string name="settings_gh_dialog_token_keep">已保存（留空则沿用原 Token）</string>
     <string name="settings_gh_dialog_token_scope">仅需该仓库 Contents 读写权限</string>
-    <string name="settings_gh_dialog_device_dir">本机同步目录：%1$s</string>
+    <string name="settings_gh_dialog_device_label">本机同步目录</string>
     <string name="settings_gh_dialog_clear">清除配置</string>
     <string name="settings_section_keyboard">键盘设置</string>
     <string name="settings_keyboard_height">键盘高度（%1$ddp）</string>
@@ -152,6 +152,7 @@
     <string name="msg_gh_sync_saved">已保存 GitHub 同步配置</string>
     <string name="msg_gh_sync_cleared">已清除 GitHub 同步配置</string>
     <string name="msg_gh_sync_invalid_repo">请输入 owner/repo 格式仓库名</string>
+    <string name="msg_gh_sync_invalid_device">设备目录名仅支持字母、数字、-、_ 或 .</string>
     <string name="msg_gh_sync_token_required">请输入 GitHub Fine-grained Token</string>
     <string name="msg_gh_sync_token_reenter">本地加密 Token 失效，请重新填写</string>
     <string name="msg_gh_sync_success_merged">同步完成：已合并 %1$d 份远端词库并上传</string>

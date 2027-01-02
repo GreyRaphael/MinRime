@@ -48,9 +48,12 @@ class GitHubSyncClientTest {
         assertNull(GitHubSyncClient.normalizeRepo("not-a-valid-repo"))
         assertNull(GitHubSyncClient.normalizeRepo("owner/repo/extra"))
 
-        assertEquals("pixel-9-pro-a3f9c1", DeviceSyncId.buildDeviceDirName("Pixel 9 Pro", "A3F9C1998877"))
-        assertEquals("android-deadbe", DeviceSyncId.buildDeviceDirName("   ", "deadbeef1234"))
-        assertEquals("xiaomi-15-ultra-123456", DeviceSyncId.buildDeviceDirName("Xiaomi 15 Ultra", "1234567890"))
+        assertEquals("xiaomi-13-a3f9c1", DeviceSyncId.buildDeviceDirName("Xiaomi 13", "2211133C", "A3F9C1998877"))
+        assertEquals("2211133c-a3f9c1", DeviceSyncId.buildDeviceDirName("小米13", "2211133C", "A3F9C1998877"))
+        assertEquals("android-deadbe", DeviceSyncId.buildDeviceDirName("", "   ", "deadbeef1234"))
+        assertEquals("xiaomi13", DeviceSyncId.normalizeCustomDirName("  xiaomi13  "))
+        assertNull(DeviceSyncId.normalizeCustomDirName("../bad"))
+        assertNull(DeviceSyncId.normalizeCustomDirName("a/b"))
     }
 
     @Test

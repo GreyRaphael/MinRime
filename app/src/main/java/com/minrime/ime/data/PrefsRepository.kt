@@ -185,15 +185,6 @@ class PrefsRepository(context: Context) {
         }
     }
 
-    suspend fun setGitHubSyncDeviceId(deviceId: String) {
-        if (deviceId.isBlank()) return
-        dataStore.edit { prefs ->
-            if (prefs[KEY_GH_DEVICE_ID].isNullOrBlank()) {
-                prefs[KEY_GH_DEVICE_ID] = deviceId
-            }
-        }
-    }
-
     suspend fun saveGitHubSyncConfig(
         repo: String,
         encryptedToken: String,
